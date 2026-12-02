@@ -30,12 +30,12 @@ class PenilaianResikoModel extends Model
 
     public function relasiPenilaianResikoKeUnitKerja()
     {
-        return $this->belongsTo(UnitKerjaModel::class,'id_unit','id');
+        return $this->belongsTo(UnitKerjaModel::class, 'id_unit', 'id');
     }
 
     public function relasiPenilaianResikoKeKategoriResiko()
     {
-        return $this->belongsTo(KategoriResikoModel::class,'id_resiko_tertinggi','id');
+        return $this->belongsTo(KategoriResikoModel::class, 'id_resiko_tertinggi', 'id');
     }
 
     public function relasiPenilaianResikoKeDetailInputFakta()
@@ -47,6 +47,4 @@ class PenilaianResikoModel extends Model
     {
         return $this->hasMany(DetailEvaluasiAturanModel::class, 'id_penilaian', 'id');
     }
-
-
 }

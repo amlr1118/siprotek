@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -12,11 +11,6 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var array<int, string>
-     */
     protected $fillable = [
         'id_pengguna',
         'id_unit',
@@ -24,15 +18,18 @@ class User extends Authenticatable
         'role',
         'jenis_profesi',
         'masa_kerja',
-        'password'
+        'password',
     ];
 
-    // const ROLE_DOKTER = 1;
-    // const ROLE_PERAWAT = 2;
-    // const ROLE_GIZI = 3;
-    // const ROLE_APOTEKER = 4;
-    // const ROLE_ADMINISTRASI = 5;
-    // const ROLE_PIC = 6;
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'password' => 'hashed',
+    ];
 
     public function relasiKeUnitKerja()
     {
@@ -43,24 +40,27 @@ class User extends Authenticatable
     {
         return $this->hasMany(PenilaianResikoModel::class, 'id_pengguna', 'id');
     }
+    public function logAktivitas()
+    {
+        return $this->hasMany(LogAktivitasModel::class, 'id_pengguna', 'id');
+    }
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var array<int, string>
+     * Cek otorisasi inspeksi unit berdasarkan Role ("1"-"4") dan id_unit pengguna.
      */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
+    public function canInspectUnit(int $unitId): bool
+    {
+        $role = (string) $this->role;
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array<string, string>
-     */
-    protected $casts = [
-        'email_verified_at' => 'datetime',
-        'password' => 'hashed',
-    ];
+        if ($role === '2') {
+            return false; // Manajemen RS: Mode baca & verifikasi saja
+        }
+
+        if ($role === '1') {
+            return true; // Super Admin: Akses penuh 24 unit
+        }
+
+        // Komite K3 RS ("3") & Nakes/Staf ("4"): sesuai unit yang ditugaskan pada id_unit
+        return (int) $this->id_unit === $unitId;
+    }
 }

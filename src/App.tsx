@@ -8,6 +8,7 @@ import DimensiBahayaComponent from "./components/master-data/DimensiBahayaCompon
 import KategoriResikoComponent from "./components/master-data/KategoriResikoComponent";
 import HierarkiNioshComponent from "./components/master-data/HierarkiNioshComponent";
 import AturanK3Component from "./components/master-data/AturanK3Component";
+import PemeriksaanDokterComponent from "./components/dashboard/PemeriksaanDokterComponent";
 import JadwalKegiatanComponent from "./components/master-data/JadwalKegiatanComponent";
 import DetailAbsen from "./components/dashboard/DetailAbsen";
 import ArsipKegiatan from "./components/arsip/ArsipKegiatanComponent";
@@ -19,6 +20,7 @@ import Home from "./pages/Dashboard/Home";
 
 import PrivateRoute from "./components/route/PrivateRoutes";
 import PublicRoute from "./components/route/PublicRoutes";
+import PemeriksaanUnitPage from "./components/dashboard/PemeriksaanUnit";
 
 export default function App() {
   return (
@@ -95,10 +97,10 @@ export default function App() {
             />
 
             <Route
-              path="/peserta-prolanis"
+              path="/pemeriksaan-unit"
               element={
-                <PrivateRoute allowedRoles={[5, 6]}>
-                  <PesertaProlanisComponent />
+                <PrivateRoute allowedRoles={[2]}>
+                  <PemeriksaanUnitPage />
                 </PrivateRoute>
               }
             />

@@ -1,55 +1,154 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Swal from "sweetalert2";
-
-import { useModal } from "../../hooks/useModal";
-import { Modal } from "../ui/modal";
 import api from "../../services/api";
 
-// --- INTERFACES ---
-interface UnitKerja {
+// ============================================================================
+// INTERFACES (Sesuai Struktur Tabel Master & Transaksi SIPROTEK)
+// ============================================================================
+
+export interface UnitKerja {
   id: number;
   kode_unit: string;
   nama_unit: string;
-  kategori_area?: string;
+  kategori_area: string;
+  status_resiko_akhir: string;
 }
 
-interface Inputan {
+export interface UserProfile {
   id: number;
   id_pengguna: string;
   id_unit: string | number;
   nama_lengkap: string;
-  role: string | number;
-  jenis_profesi: string;
-  masa_kerja: string;
-  password?: string;
-  relasi_ke_unit_kerja?: UnitKerja | null; // Objek relasi dari Laravel
+  role: string | number; // "1": Super Admin, "2": Manajemen RS, "3": Komite K3 RS, "4": Nakes / Staf
+  jenis_profesi?: string;
+  masa_kerja?: string;
+  total_semua_unit: number;
+  relasi_ke_unit_kerja?: UnitKerja | null;
 }
 
-// --- FUNGSI BANTUAN UI AVATAR & ROLE ---
-const getInitials = (name: string) => {
-  return name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .substring(0, 2)
-    .toUpperCase();
-};
+export interface DimensiBahaya {
+  id: number;
+  nama_dimensi: string;
+  deskripsi?: string | null;
+}
 
-const getAvatarColor = (name: string) => {
-  const colors = [
-    "bg-blue-100 text-blue-600",
-    "bg-indigo-100 text-indigo-600",
-    "bg-purple-100 text-purple-600",
-    "bg-emerald-100 text-emerald-600",
-    "bg-rose-100 text-rose-600",
-  ];
-  const charCode = name.charCodeAt(0) || 0;
-  return colors[charCode % colors.length];
-};
+export interface KategoriResiko {
+  id: number;
+  level_reisko: string;
+  bobot_prioritas: number;
+  makna_resiko?: string | null;
+  prioritas_respon?: string | null;
+  kode_warna?: string | null;
+}
 
-const getRoleName = (roleId: string | number) => {
-  const roleStr = String(roleId);
-  switch (roleStr) {
+export interface HierarkiNiosh {
+  id: number;
+  urutan_efektivitas: number;
+  nama_hierarki: string;
+  deskripsi_kendali?: string | null;
+}
+
+export interface AturanK3 {
+  id: number;
+  kode_rule: string;
+  kelompok_aturan?: string | null;
+  id_dimensi: number;
+  id_unit: number | null;
+  kondisi_if: string;
+  operator_logika?: string | null;
+  kondisi_and?: string | null;
+  tindakan_then?: string | null;
+  tingkat_keparahan?: number | null;
+  tingkat_kemungkinan?: number | null;
+  id_kategori_resiko?: number | null;
+  id_hierarki?: number | null;
+  rekomendasi_mitigasi?: string | null;
+  basis_temuan_tahap1?: string | null;
+  status_aturan: string;
+  dimensi_bahaya?: DimensiBahaya;
+  kategori_resiko?: KategoriResiko;
+  hierarki_niosh?: HierarkiNiosh;
+}
+
+export interface DetailPemeriksaanUnit {
+  id: number;
+  pemeriksaan_unit_id: number;
+  aturan_k3_id: number;
+  dimensi_bahaya_id: number;
+  is_if_checked: boolean;
+  is_and_checked: boolean;
+  is_fired: boolean;
+  catatan_lapangan?: string | null;
+  foto_bukti?: string | null;
+  id_kategori_resiko?: number | null;
+  id_hierarki?: number | null;
+  tindakan_then?: string | null;
+  rekomendasi_mitigasi?: string | null;
+  dasar_regulasi?: string | null;
+  aturan_k3?: AturanK3;
+  dimensi_bahaya?: DimensiBahaya;
+  kategori_resiko?: KategoriResiko;
+  hierarki_niosh?: HierarkiNiosh;
+}
+
+export interface PemeriksaanUnit {
+  id: number;
+  unit_kerja_id: number;
+  auditor_id: number;
+  tanggal_inspeksi: string;
+  total_aturan_dievaluasi: number;
+  total_aturan_aktif: number;
+  id_kategori_resiko_akhir?: number | null;
+  status_risiko_akhir: string;
+  is_early_warning: boolean;
+  status_verifikasi: "menunggu" | "disetujui";
+  verifikator_id?: number | null;
+  verified_at?: string | null;
+  catatan_verifikasi?: string | null;
+  unit_kerja?: UnitKerja;
+  auditor?: { id: number; nama_lengkap: string };
+  verifikator?: { id: number; nama_lengkap: string } | null;
+  kategori_resiko_akhir?: KategoriResiko | null;
+  details?: DetailPemeriksaanUnit[];
+}
+
+interface ChecklistFactState {
+  isIfChecked: boolean;
+  isAndChecked: boolean;
+  catatan: string;
+  fotoFile: File | null;
+}
+
+interface RiskTheme {
+  label: string;
+  badge: string;
+  heroCard: string;
+  heroSub: string;
+  dimCard: string;
+  defaultWaktu: string;
+}
+
+interface DimensiProfileItem {
+  dimensi: DimensiBahaya;
+  level: string;
+  bobot: number;
+  firedRules: DetailPemeriksaanUnit[];
+}
+
+interface OutputSummary {
+  inspection: PemeriksaanUnit;
+  firedDetails: DetailPemeriksaanUnit[];
+  profilDimensi: DimensiProfileItem[];
+  sortedMitigasi: DetailPemeriksaanUnit[];
+  criticalAndHigh: DetailPemeriksaanUnit[];
+}
+
+// ============================================================================
+// FUNGSI BANTUAN ROLE & LEVEL RISIKO
+// ============================================================================
+
+const getRoleName = (roleId?: string | number): string => {
+  switch (String(roleId)) {
     case "1":
       return "Super Admin";
     case "2":
@@ -63,9 +162,8 @@ const getRoleName = (roleId: string | number) => {
   }
 };
 
-const getRoleBadgeColor = (roleId: string | number) => {
-  const roleStr = String(roleId);
-  switch (roleStr) {
+const getRoleBadgeColor = (roleId?: string | number): string => {
+  switch (String(roleId)) {
     case "1":
       return "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-400";
     case "2":
@@ -79,733 +177,1018 @@ const getRoleBadgeColor = (roleId: string | number) => {
   }
 };
 
-export default function PenggunaComponent() {
-  const { isOpen, openModal, closeModal } = useModal();
+const getRiskTheme = (levelRaw?: string): RiskTheme => {
+  const level = (levelRaw || "Rendah").toLowerCase();
+  if (level.includes("kritis") || level.includes("ekstrem")) {
+    return {
+      label: "KRITIS",
+      badge: "bg-red-100 text-red-800 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/40",
+      heroCard: "bg-red-600 text-white border-red-700",
+      heroSub: "text-red-100",
+      dimCard: "bg-red-50 border-red-300 text-red-900 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200",
+      defaultWaktu: "SEGERA (≤ 24 Jam) — Potensi fatal/kematian; hentikan aktivitas berbahaya",
+    };
+  }
+  if (level.includes("tinggi")) {
+    return {
+      label: "TINGGI",
+      badge: "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/40",
+      heroCard: "bg-orange-500 text-white border-orange-600",
+      heroSub: "text-orange-100",
+      dimCard: "bg-orange-50 border-orange-300 text-orange-900 dark:bg-orange-950/40 dark:border-orange-800 dark:text-orange-200",
+      defaultWaktu: "MENDESAK (≤ 72 Jam) — Perlu tindakan korektif segera oleh unit & K3RS",
+    };
+  }
+  if (level.includes("sedang")) {
+    return {
+      label: "SEDANG",
+      badge: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40",
+      heroCard: "bg-amber-400 text-gray-900 border-amber-500",
+      heroSub: "text-amber-950",
+      dimCard: "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200",
+      defaultWaktu: "TERJADWAL (≤ 1 Minggu) — Lakukan perbaikan administratif/teknis terjadwal",
+    };
+  }
+  return {
+    label: "RENDAH / AMAN",
+    badge: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40",
+    heroCard: "bg-emerald-600 text-white border-emerald-700",
+    heroSub: "text-emerald-100",
+    dimCard: "bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200",
+    defaultWaktu: "PEMANTAUAN RUTIN — Kondisi kerja aman sesuai standar K3RS",
+  };
+};
 
-  // --- STATES UTAMA ---
-  const [dataList, setDataList] = useState<Inputan[]>([]);
-  const [unitList, setUnitList] = useState<UnitKerja[]>([]);
-  const [loading, setLoading] = useState(true);
+// ============================================================================
+// KOMPONEN UTAMA (`PemeriksaanUnitPage.tsx`)
+// ============================================================================
 
-  // Pagination & Search States
-  const [searchQuery, setSearchQuery] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+export default function PemeriksaanUnitPage(): React.ReactElement {
+  const [loading, setLoading] = useState<boolean>(true);
+  const [processing, setProcessing] = useState<boolean>(false);
 
-  // --- STATE FORM & VALIDASI ---
-  const [formData, setFormData] = useState({
-    id_pengguna: "",
-    id_unit: "",
-    nama_lengkap: "",
-    role: "",
-    jenis_profesi: "",
-    masa_kerja: "",
-    password: "",
-  });
-  const [errors, setErrors] = useState<Record<string, string[]>>({});
-  const [isSaving, setIsSaving] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [units, setUnits] = useState<UnitKerja[]>([]);
+  const [dimensiList, setDimensiList] = useState<DimensiBahaya[]>([]);
+  const [aturanList, setAturanList] = useState<AturanK3[]>([]);
+  const [latestInspections, setLatestInspections] = useState<Record<number, PemeriksaanUnit>>({});
 
-  // --- FETCH DATA PENGGUNA & UNIT KERJA ---
-  const fetchData = async () => {
+  const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedKategori, setSelectedKategori] = useState<string>("Semua Kategori");
+  const [activeDimensiId, setActiveDimensiId] = useState<number | null>(null);
+  const [tanggalInspeksi, setTanggalInspeksi] = useState<string>(
+    () => new Date().toISOString().split("T")[0]
+  );
+
+  // Working Memory lokal: key = `${unitId}_${aturanId}`
+  const [checklistState, setChecklistState] = useState<Record<string, ChecklistFactState>>({});
+  const [catatanVerifikasi, setCatatanVerifikasi] = useState<string>("");
+
+  // --- FETCH DATA AWAL BERDASARKAN ROLE LOGIN ---
+  const fetchInitData = async (): Promise<void> => {
     setLoading(true);
     try {
-      const response = await api.get("/pengguna");
-      setDataList(response.data.data || response.data);
-    } catch (error) {
+      const response = await api.get("/pemeriksaan-unit/init");
+      const data = response.data.data || response.data;
+
+      setCurrentUser(data.user);
+      setUnits(data.units || []);
+      setDimensiList(data.dimensi || []);
+      setAturanList(data.aturan || []);
+      setLatestInspections(data.latest_inspections || {});
+
+      if (data.units?.length > 0) {
+        setSelectedUnitId(data.units[0].id);
+      }
+      if (data.dimensi?.length > 0) {
+        setActiveDimensiId(data.dimensi[0].id);
+      }
+
+      // Pulihkan centangan dari inspeksi terakhir unit (jika sudah pernah diperiksa)
+      const restored: Record<string, ChecklistFactState> = {};
+      Object.values((data.latest_inspections || {}) as Record<string, PemeriksaanUnit>).forEach(
+        (insp) => {
+          (insp.details || []).forEach((det) => {
+            restored[`${insp.unit_kerja_id}_${det.aturan_k3_id}`] = {
+              isIfChecked: Boolean(det.is_if_checked),
+              isAndChecked: Boolean(det.is_and_checked),
+              catatan: det.catatan_lapangan || "",
+              fotoFile: null,
+            };
+          });
+        }
+      );
+      setChecklistState(restored);
+    } catch (error: any) {
       console.error(error);
-      Swal.fire("Gagal", "Tidak dapat memuat data pengguna.", "error");
+      Swal.fire(
+        "Gagal",
+        error?.response?.data?.message || "Tidak dapat memuat data penugasan pemeriksaan unit.",
+        "error"
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchUnitKerja = async () => {
-    try {
-      // Sesuaikan endpoint ini dengan route getUnitKerja di routes/api.php Anda
-      const response = await api.get("/unit-kerja");
-      setUnitList(response.data.data || response.data);
-    } catch (error) {
-      console.error("Gagal memuat daftar unit kerja:", error);
-    }
-  };
-
   useEffect(() => {
-    fetchData();
-    fetchUnitKerja();
+    void fetchInitData();
   }, []);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery]);
+  const roleCode = String(currentUser?.role || "");
+  const isSingleUnitMode: boolean = roleCode === "4" && units.length === 1;
+  const isReadOnlyMode: boolean = roleCode === "2";
 
-  // --- LOGIKA PENCARIAN & PAGINATION (CLIENT-SIDE) ---
-  const filteredData = dataList.filter((item) => {
-    const keyword = searchQuery.toLowerCase();
-    const namaUnit = item.relasi_ke_unit_kerja?.nama_unit?.toLowerCase() || "";
-    return (
-      item.nama_lengkap.toLowerCase().includes(keyword) ||
-      item.id_pengguna.toString().toLowerCase().includes(keyword) ||
-      namaUnit.includes(keyword)
-    );
-  });
-
-  const totalPages = Math.ceil(filteredData.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedData = filteredData.slice(
-    startIndex,
-    startIndex + itemsPerPage
+  const selectedUnit: UnitKerja | null = useMemo(
+    () => units.find((u) => u.id === selectedUnitId) || units[0] || null,
+    [units, selectedUnitId]
   );
 
-  // --- FUNGSI HANDLE INPUT FORM ---
-  const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: [] }));
+  // Filter unit di panel kiri
+  const kategoriOptions: string[] = useMemo(() => {
+    const unique = Array.from(new Set(units.map((u) => u.kategori_area)));
+    return ["Semua Kategori", ...unique];
+  }, [units]);
+
+  const filteredUnits: UnitKerja[] = useMemo(() => {
+    return units.filter((u) => {
+      const keyword = searchQuery.toLowerCase();
+      const matchSearch =
+        u.nama_unit.toLowerCase().includes(keyword) ||
+        u.kode_unit.toLowerCase().includes(keyword);
+      const matchKat =
+        selectedKategori === "Semua Kategori" || u.kategori_area === selectedKategori;
+      return matchSearch && matchKat;
+    });
+  }, [units, searchQuery, selectedKategori]);
+
+  // Saring aturan khusus unit terpilih + aturan umum "Semua Unit" (id_unit === null)
+  const unitRules = useMemo(() => {
+    if (!selectedUnit) {
+      return { all: [] as AturanK3[], specificCount: 0, generalCount: 0 };
     }
+    const specific = aturanList.filter(
+      (r) => r.id_unit !== null && Number(r.id_unit) === Number(selectedUnit.id)
+    );
+    const general = aturanList.filter((r) => r.id_unit === null);
+    return {
+      all: [...specific, ...general],
+      specificCount: specific.length,
+      generalCount: general.length,
+    };
+  }, [aturanList, selectedUnit]);
+
+  // Toggle Kondisi Utama (IF)
+  const handleToggleIf = (rule: AturanK3): void => {
+    if (isReadOnlyMode || !selectedUnit) return;
+    const key = `${selectedUnit.id}_${rule.id}`;
+    const prev: ChecklistFactState = checklistState[key] || {
+      isIfChecked: false,
+      isAndChecked: false,
+      catatan: "",
+      fotoFile: null,
+    };
+    const nextIf = !prev.isIfChecked;
+
+    setChecklistState((state) => ({
+      ...state,
+      [key]: {
+        ...prev,
+        isIfChecked: nextIf,
+        isAndChecked: nextIf ? prev.isAndChecked : false,
+      },
+    }));
   };
 
-  // --- HANDLER MODAL AKSI ---
-  const handleAdd = () => {
-    setEditId(null);
-    setFormData({
-      id_pengguna: "",
-      id_unit: "",
-      nama_lengkap: "",
-      role: "",
-      jenis_profesi: "",
-      masa_kerja: "",
-      password: "",
-    });
-    setErrors({});
-    openModal();
+  // Toggle Kondisi Penyerta (AND)
+  const handleToggleAnd = (rule: AturanK3): void => {
+    if (isReadOnlyMode || !selectedUnit) return;
+    const key = `${selectedUnit.id}_${rule.id}`;
+    const prev: ChecklistFactState = checklistState[key] || {
+      isIfChecked: true,
+      isAndChecked: false,
+      catatan: "",
+      fotoFile: null,
+    };
+
+    setChecklistState((state) => ({
+      ...state,
+      [key]: {
+        ...prev,
+        isIfChecked: true,
+        isAndChecked: !prev.isAndChecked,
+      },
+    }));
   };
 
-  const handleEdit = (item: Inputan) => {
-    setEditId(item.id);
-    setFormData({
-      id_pengguna: item.id_pengguna,
-      id_unit: String(item.id_unit),
-      nama_lengkap: item.nama_lengkap,
-      role: String(item.role),
-      jenis_profesi: item.jenis_profesi,
-      masa_kerja: item.masa_kerja,
-      password: "",
-    });
-    setErrors({});
-    openModal();
+  const handleCatatanChange = (ruleId: number, value: string): void => {
+    if (isReadOnlyMode || !selectedUnit) return;
+    const key = `${selectedUnit.id}_${ruleId}`;
+    setChecklistState((state) => ({
+      ...state,
+      [key]: {
+        ...(state[key] || { isIfChecked: true, isAndChecked: false, fotoFile: null }),
+        catatan: value,
+      },
+    }));
   };
 
-  const handleCloseModal = () => {
-    setEditId(null);
-    setFormData({
-      id_pengguna: "",
-      id_unit: "",
-      nama_lengkap: "",
-      role: "",
-      jenis_profesi: "",
-      masa_kerja: "",
-      password: "",
-    });
-    setErrors({});
-    closeModal();
+  const handleFotoChange = (ruleId: number, file: File | null): void => {
+    if (isReadOnlyMode || !selectedUnit) return;
+    const key = `${selectedUnit.id}_${ruleId}`;
+    setChecklistState((state) => ({
+      ...state,
+      [key]: {
+        ...(state[key] || { isIfChecked: true, isAndChecked: false, catatan: "" }),
+        fotoFile: file,
+      },
+    }));
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    setErrors({});
+  // Hitung fakta di Working Memory saat ini
+  const workingMemoryStats = useMemo(() => {
+    if (!selectedUnit) return { ifCount: 0, readyFireCount: 0 };
+    let ifCount = 0;
+    let readyFireCount = 0;
 
-    try {
-      if (editId) {
-        await api.put(`/update-pengguna/${editId}`, formData);
-        Swal.fire({
-          icon: "success",
-          title: "Berhasil!",
-          text: "Data pengguna berhasil diperbarui.",
-          timer: 1500,
-          showConfirmButton: false,
-        });
-      } else {
-        await api.post("/register", formData);
-        Swal.fire({
-          icon: "success",
-          title: "Berhasil!",
-          text: "Pengguna baru telah ditambahkan.",
-          timer: 1500,
-          showConfirmButton: false,
-        });
-      }
-      closeModal();
-      fetchData();
-    } catch (error: any) {
-      if (error.response && error.response.status === 422) {
-        setErrors(error.response.data.errors);
-      } else {
-        Swal.fire("Gagal", "Terjadi kesalahan saat menyimpan data.", "error");
-      }
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleDelete = async (id: number, name: string) => {
-    Swal.fire({
-      title: "Hapus Pengguna?",
-      html: `Anda yakin ingin menghapus akses untuk <b>${name}</b> secara permanen?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#ef4444",
-      cancelButtonColor: "#6b7280",
-      confirmButtonText: "Ya, Hapus!",
-      cancelButtonText: "Batal",
-      reverseButtons: true,
-    }).then(async (result) => {
-      if (result.isConfirmed) {
-        try {
-          await api.delete(`/hapus-pengguna/${id}`);
-          Swal.fire({
-            title: "Terhapus!",
-            text: "Pengguna berhasil dihapus.",
-            icon: "success",
-            timer: 2000,
-            showConfirmButton: false,
-          });
-          fetchData();
-        } catch (error) {
-          Swal.fire(
-            "Gagal!",
-            "Terjadi kesalahan saat menghapus data.",
-            "error"
-          );
+    unitRules.all.forEach((rule) => {
+      const item = checklistState[`${selectedUnit.id}_${rule.id}`];
+      if (item?.isIfChecked) {
+        ifCount++;
+        const hasAnd = Boolean(rule.kondisi_and && rule.kondisi_and.trim() !== "");
+        if (!hasAnd || item.isAndChecked) {
+          readyFireCount++;
         }
       }
     });
+
+    return { ifCount, readyFireCount };
+  }, [selectedUnit, unitRules.all, checklistState]);
+
+  // Eksekusi Tombol "Proses Prediksi Risiko" -> POST /pemeriksaan-unit/proses
+  const handleProsesPrediksiRisiko = async (): Promise<void> => {
+    if (!selectedUnit) return;
+
+    const formData = new FormData();
+    formData.append("unit_kerja_id", String(selectedUnit.id));
+    formData.append("tanggal_inspeksi", tanggalInspeksi);
+
+    let factIndex = 0;
+    unitRules.all.forEach((rule) => {
+      const item = checklistState[`${selectedUnit.id}_${rule.id}`];
+      if (item?.isIfChecked) {
+        formData.append(`facts[${factIndex}][aturan_k3_id]`, String(rule.id));
+        formData.append(`facts[${factIndex}][is_if_checked]`, "1");
+        formData.append(`facts[${factIndex}][is_and_checked]`, item.isAndChecked ? "1" : "0");
+        formData.append(`facts[${factIndex}][catatan_lapangan]`, item.catatan || "");
+
+        if (item.fotoFile) {
+          formData.append(`fotos[${rule.id}]`, item.fotoFile);
+        }
+        factIndex++;
+      }
+    });
+
+    setProcessing(true);
+    try {
+      const response = await api.post("/pemeriksaan-unit/proses", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      const hasil: PemeriksaanUnit = response.data.data;
+
+      setLatestInspections((prev) => ({
+        ...prev,
+        [selectedUnit.id]: hasil,
+      }));
+      setUnits((prev) =>
+        prev.map((u) =>
+          u.id === selectedUnit.id
+            ? { ...u, status_resiko_akhir: hasil.status_risiko_akhir }
+            : u
+        )
+      );
+
+      Swal.fire({
+        icon: hasil.is_early_warning ? "warning" : "success",
+        title: "Prediksi Risiko Selesai!",
+        html: `Status Risiko <b>${selectedUnit.nama_unit}</b>: <b>${hasil.status_risiko_akhir.toUpperCase()}</b> (${hasil.total_aturan_aktif} aturan aktif).`,
+        timer: 2200,
+        showConfirmButton: false,
+      });
+    } catch (error: any) {
+      console.error(error);
+      Swal.fire(
+        "Gagal!",
+        error?.response?.data?.message || "Terjadi kesalahan saat memproses prediksi risiko.",
+        "error"
+      );
+    } finally {
+      setProcessing(false);
+    }
   };
+
+  // Verifikasi laporan oleh Manajemen RS (Role "2")
+  const handleVerifikasi = async (): Promise<void> => {
+    if (!selectedUnit) return;
+    const activeResult = latestInspections[selectedUnit.id];
+    if (!activeResult) return;
+
+    const confirm = await Swal.fire({
+      title: "Verifikasi Laporan Unit?",
+      html: `Setujui hasil inspeksi dan mitigasi K3RS untuk unit <b>${selectedUnit.nama_unit}</b>?`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonColor: "#0d9488",
+      cancelButtonColor: "#6b7280",
+      confirmButtonText: "Ya, Verifikasi!",
+      cancelButtonText: "Batal",
+      reverseButtons: true,
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    setProcessing(true);
+    try {
+      const response = await api.patch(`/pemeriksaan-unit/${activeResult.id}/verifikasi`, {
+        catatan_verifikasi: catatanVerifikasi,
+      });
+
+      setLatestInspections((prev) => ({
+        ...prev,
+        [selectedUnit.id]: {
+          ...prev[selectedUnit.id],
+          status_verifikasi: "disetujui",
+          verifikator: response.data.data.verifikator,
+        },
+      }));
+
+      Swal.fire({
+        icon: "success",
+        title: "Terverifikasi!",
+        text: `Laporan ${selectedUnit.nama_unit} resmi disetujui.`,
+        timer: 1800,
+        showConfirmButton: false,
+      });
+    } catch (error: any) {
+      console.error(error);
+      Swal.fire(
+        "Gagal!",
+        error?.response?.data?.message || "Gagal memverifikasi laporan unit.",
+        "error"
+      );
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  // Olah data Output (4 Komponen Output dari hasil inferensi unit aktif)
+  const outputData: OutputSummary | null = useMemo(() => {
+    if (!selectedUnit) return null;
+    const insp = latestInspections[selectedUnit.id];
+    if (!insp) return null;
+
+    const firedDetails = (insp.details || []).filter((d) => d.is_fired);
+
+    // 1. Profil Risiko per 5 Dimensi Bahaya
+    const profilDimensi: DimensiProfileItem[] = dimensiList.map((dim) => {
+      const firedInDim = firedDetails.filter(
+        (d) => Number(d.dimensi_bahaya_id) === Number(dim.id)
+      );
+
+      if (firedInDim.length === 0) {
+        return {
+          dimensi: dim,
+          level: "RENDAH / AMAN",
+          bobot: 1,
+          firedRules: [],
+        };
+      }
+
+      let maxBobot = 1;
+      let topLevel = "RENDAH";
+      firedInDim.forEach((d) => {
+        const b = Number(d.kategori_resiko?.bobot_prioritas || 1);
+        if (b > maxBobot) {
+          maxBobot = b;
+          topLevel = d.kategori_resiko?.level_reisko || "RENDAH";
+        }
+      });
+
+      return {
+        dimensi: dim,
+        level: topLevel.toUpperCase(),
+        bobot: maxBobot,
+        firedRules: firedInDim,
+      };
+    });
+
+    // 2. Urutkan Rekomendasi Mitigasi sesuai Hierarki NIOSH (urutan_efektivitas 1 -> 5)
+    const sortedMitigasi = [...firedDetails].sort((a, b) => {
+      const orderA = Number(a.hierarki_niosh?.urutan_efektivitas || 99);
+      const orderB = Number(b.hierarki_niosh?.urutan_efektivitas || 99);
+      if (orderA !== orderB) return orderA - orderB;
+      const bobotA = Number(a.kategori_resiko?.bobot_prioritas || 0);
+      const bobotB = Number(b.kategori_resiko?.bobot_prioritas || 0);
+      return bobotB - bobotA;
+    });
+
+    const criticalAndHigh = firedDetails.filter(
+      (d) => Number(d.kategori_resiko?.bobot_prioritas || 0) >= 3
+    );
+
+    return {
+      inspection: insp,
+      firedDetails,
+      profilDimensi,
+      sortedMitigasi,
+      criticalAndHigh,
+    };
+  }, [selectedUnit, latestInspections, dimensiList]);
+
+  if (loading) {
+    return (
+      <div className="py-20 flex flex-col items-center justify-center gap-3 text-gray-500">
+        <svg
+          className="w-8 h-8 text-brand-500 animate-spin"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          ></circle>
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+          ></path>
+        </svg>
+        <p className="font-medium text-sm">Memuat data penugasan pemeriksaan unit...</p>
+      </div>
+    );
+  }
+
+  if (!selectedUnit) {
+    return (
+      <div className="mt-8 rounded-2xl border border-gray-100 bg-white p-10 text-center shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <h2 className="text-lg font-bold text-gray-800 dark:text-white">
+          Belum Ada Unit Kerja Ditugaskan
+        </h2>
+        <p className="text-sm text-gray-500 mt-2">
+          Akun Anda belum terhubung dengan unit kerja. Hubungi Super Admin untuk pengaturan penugasan unit.
+        </p>
+      </div>
+    );
+  }
+
+  const rulesInActiveTab = unitRules.all.filter(
+    (r) => Number(r.id_dimensi) === Number(activeDimensiId)
+  );
 
   return (
     <div className="space-y-6 mt-8">
-      {/* HEADER & CONTROLS */}
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between bg-white p-5 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-900 dark:border-gray-800">
+      {/* HEADER & METADATA PETUGAS LOGIN */}
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between bg-white p-5 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-900 dark:border-gray-800">
         <div>
-          <h2 className="text-xl font-bold text-gray-800 dark:text-white/90">
-            Manajemen Pengguna
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider border ${getRoleBadgeColor(
+                currentUser?.role
+              )}`}
+            >
+              {getRoleName(currentUser?.role)}
+            </span>
+            <span className="text-xs text-gray-500 font-medium">
+              • Penugasan: <strong>{units.length}</strong> dari{" "}
+              {currentUser?.total_semua_unit} Unit Kerja
+            </span>
+          </div>
+          <h2 className="text-xl font-bold text-gray-800 dark:text-white/90 mt-2">
+            Pemeriksaan &amp; Prediksi Risiko K3RS (Forward Chaining)
           </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Kelola akses tenaga kesehatan, komite K3RS, dan manajemen ke dalam sistem.
+          <p className="text-sm text-gray-500 mt-0.5">
+            Evaluasi kondisi bahaya unit kerja berdasarkan 5 dimensi dan hierarki pengendalian NIOSH.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative w-full sm:w-72 group">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-500 transition-colors">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-            </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">
+              Tanggal Inspeksi
+            </label>
             <input
-              type="text"
-              placeholder="Cari nama, ID, atau unit kerja..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-full border border-gray-200 bg-gray-50/50 py-2.5 pl-11 pr-4 text-sm font-medium text-gray-700 transition-all focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              type="date"
+              disabled={isReadOnlyMode}
+              value={tanggalInspeksi}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setTanggalInspeksi(e.target.value)
+              }
+              className="mt-1 rounded-xl border border-gray-200 bg-gray-50/50 px-3.5 py-2 text-sm font-medium text-gray-700 focus:border-brand-500 focus:bg-white focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white disabled:opacity-60"
             />
           </div>
-          <button
-            onClick={handleAdd}
-            className="flex items-center justify-center gap-2 rounded-full bg-brand-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-brand-500/20 hover:bg-brand-700 hover:shadow-lg transition-all active:scale-95"
-          >
-            <span>+</span> Tambah Pengguna
-          </button>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">
+              Petugas Login
+            </label>
+            <input
+              type="text"
+              readOnly
+              value={
+                currentUser
+                  ? `${currentUser.nama_lengkap} (${currentUser.id_pengguna})`
+                  : ""
+              }
+              className="mt-1 rounded-xl border border-gray-200 bg-gray-100 px-3.5 py-2 text-sm font-semibold text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+            />
+          </div>
         </div>
       </div>
 
-      {/* TABEL DATA */}
-      <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden dark:border-gray-800 dark:bg-gray-900">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600 dark:text-gray-400">
-            <thead className="bg-gray-50/80 border-b border-gray-100 text-gray-600 dark:bg-gray-800/50 dark:border-gray-700 dark:text-gray-300">
-              <tr>
-                <th className="px-6 py-4 font-semibold">Profil Pengguna</th>
-                <th className="px-6 py-4 font-semibold">ID Pengguna</th>
-                <th className="px-6 py-4 font-semibold">Unit Kerja</th>
-                <th className="px-6 py-4 font-semibold">Hak Akses (Role)</th>
-                <th className="px-6 py-4 font-semibold text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-16 text-center">
-                    <div className="flex flex-col items-center justify-center gap-3">
-                      <svg
-                        className="w-8 h-8 text-brand-500 animate-spin"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                        ></circle>
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      <p className="text-gray-500 font-medium">
-                        Memuat data pengguna...
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : paginatedData.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-16 text-center">
-                    <div className="flex flex-col items-center justify-center">
-                      <span className="text-4xl mb-3">👥</span>
-                      <p className="text-gray-600 font-medium">
-                        Pengguna Kosong
-                      </p>
-                      <p className="text-gray-400 text-sm mt-1">
-                        Tidak ada data pengguna yang sesuai dengan pencarian Anda.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                paginatedData.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="group hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors"
-                  >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold shadow-sm ${getAvatarColor(item.nama_lengkap)}`}
-                        >
-                          {getInitials(item.nama_lengkap)}
-                        </div>
-                        <div>
-                          <p className="font-bold text-gray-900 dark:text-white text-base">
-                            {item.nama_lengkap}
-                          </p>
-                          <p className="text-xs text-gray-500 mt-0.5 flex items-center gap-1.5">
-                            <span>{item.jenis_profesi}</span>
-                            <span>•</span>
-                            <span>Masa kerja: {item.masa_kerja}</span>
-                          </p>
-                        </div>
-                      </div>
-                    </td>
-
-                    <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-400">
-                      {item.id_pengguna}
-                    </td>
-
-                    {/* MENAMPILKAN NAMA UNIT DARI RELASI */}
-                    <td className="px-6 py-4">
-                      {item.relasi_ke_unit_kerja ? (
-                        <div>
-                          <p className="font-semibold text-gray-800 dark:text-gray-200">
-                            {item.relasi_ke_unit_kerja.nama_unit}
-                          </p>
-                          <p className="text-xs text-gray-400 font-mono">
-                            {item.relasi_ke_unit_kerja.kode_unit}
-                          </p>
-                        </div>
-                      ) : (
-                        <span className="text-xs italic text-gray-400">
-                          Unit tidak ditemukan (ID: {item.id_unit})
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4">
-                      <span
-                        className={`inline-flex items-center rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider border ${getRoleBadgeColor(item.role)}`}
-                      >
-                        {getRoleName(item.role)}
-                      </span>
-                    </td>
-
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => handleEdit(item)}
-                          className="p-2 text-gray-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors dark:hover:bg-gray-800"
-                          title="Edit Pengguna"
-                        >
-                          <svg
-                            className="h-5 w-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                            />
-                          </svg>
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item.id, item.nama_lengkap)}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors dark:hover:bg-gray-800"
-                          title="Hapus Pengguna"
-                        >
-                          <svg
-                            className="h-5 w-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth="2"
-                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                            />
-                          </svg>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* CONTROLS PAGINATION */}
-        {!loading && filteredData.length > 0 && (
-          <div className="flex items-center justify-between border-t border-gray-100 bg-gray-50/50 px-6 py-4 dark:border-gray-800 dark:bg-gray-900/50">
-            <div className="text-sm text-gray-500 font-medium">
-              Menampilkan{" "}
-              <span className="font-bold text-gray-900 dark:text-white">
-                {startIndex + 1}
-              </span>{" "}
-              -{" "}
-              <span className="font-bold text-gray-900 dark:text-white">
-                {Math.min(startIndex + itemsPerPage, filteredData.length)}
-              </span>{" "}
-              dari{" "}
-              <span className="font-bold text-gray-900 dark:text-white">
-                {filteredData.length}
-              </span>{" "}
-              pengguna
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:text-brand-600 disabled:opacity-50 disabled:hover:text-gray-700 shadow-sm transition-all dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-              >
-                &larr; Prev
-              </button>
-              <button
-                onClick={() =>
-                  setCurrentPage((prev) => Math.min(prev + 1, totalPages))
+      {/* GRID UTAMA */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* PANEL KIRI: Daftar Unit Kerja Ditugaskan (Sembunyi otomatis jika Nakes 1 Unit) */}
+        {!isSingleUnitMode && (
+          <div className="lg:col-span-4 rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden dark:border-gray-800 dark:bg-gray-900">
+            <div className="p-4 border-b border-gray-100 bg-gray-50/80 dark:border-gray-800 dark:bg-gray-800/50 space-y-3">
+              <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                Daftar Unit Kerja ({filteredUnits.length})
+              </h3>
+              <input
+                type="text"
+                placeholder="Cari kode atau nama unit..."
+                value={searchQuery}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setSearchQuery(e.target.value)
                 }
-                disabled={currentPage === totalPages}
-                className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:text-brand-600 disabled:opacity-50 disabled:hover:text-gray-700 shadow-sm transition-all dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-              >
-                Next &rarr;
-              </button>
+                className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              />
+              {kategoriOptions.length > 2 && (
+                <select
+                  value={selectedKategori}
+                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                    setSelectedKategori(e.target.value)
+                  }
+                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                >
+                  {kategoriOptions.map((kat) => (
+                    <option key={kat} value={kat}>
+                      {kat}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="divide-y divide-gray-100 dark:divide-gray-800 max-h-[680px] overflow-y-auto">
+              {filteredUnits.map((unit) => {
+                const isSelected = unit.id === selectedUnit.id;
+                const theme = getRiskTheme(unit.status_resiko_akhir);
+
+                return (
+                  <button
+                    key={unit.id}
+                    type="button"
+                    onClick={() => setSelectedUnitId(unit.id)}
+                    className={`w-full text-left p-4 transition-colors flex items-start justify-between gap-2 ${
+                      isSelected
+                        ? "bg-brand-50/70 border-l-4 border-brand-600 dark:bg-brand-500/10"
+                        : "hover:bg-gray-50/70 border-l-4 border-transparent dark:hover:bg-gray-800/50"
+                    }`}
+                  >
+                    <div>
+                      <span className="text-xs font-mono font-semibold text-gray-400">
+                        {unit.kode_unit}
+                      </span>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white mt-0.5">
+                        {unit.nama_unit}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">{unit.kategori_area}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border ${theme.badge}`}
+                    >
+                      {theme.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
-      </div>
 
-      {/* --- MODAL FORM --- */}
-      <Modal
-        isOpen={isOpen}
-        onClose={handleCloseModal}
-        className="max-w-4xl p-0 bg-transparent shadow-none border-none"
-      >
-        <div className="w-full rounded-3xl bg-white shadow-2xl dark:bg-gray-900 flex flex-col md:flex-row h-auto md:max-h-[90vh] overflow-hidden">
-          {/* Panel Kiri: Info/Guide */}
-          <div className="hidden md:block w-1/3 bg-gradient-to-br from-brand-600 to-brand-800 p-8 text-white relative shrink-0">
-            <div className="relative z-10 h-full flex flex-col justify-between">
-              <div>
-                <h3 className="text-2xl font-black mb-2">
-                  {editId ? "Ubah Akses" : "Registrasi"} Pengguna
-                </h3>
-                <p className="text-brand-100 text-sm leading-relaxed">
-                  Penetapan unit kerja dan hak akses memastikan pelaporan serta
-                  prediksi risiko K3RS berjalan akurat sesuai instalasi.
+        {/* PANEL KANAN: TAHAP 1 (INPUT CHECKLIST) & TAHAP 3 (4 KOMPONEN OUTPUT) */}
+        <div className={`${isSingleUnitMode ? "lg:col-span-12" : "lg:col-span-8"} space-y-6`}>
+          {/* ================================================================= */}
+          {/* TAHAP 1: INPUT — CHECKLIST KONDISI BAHAYA (IF -> AND)             */}
+          {/* ================================================================= */}
+          <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6 dark:border-gray-800 dark:bg-gray-900">
+            <div className="pb-4 border-b border-gray-100 dark:border-gray-800">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-gray-900 text-white dark:bg-gray-700">
+                  Tahap 1 • Input Kondisi Lapangan
+                </span>
+                <span className="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:border-teal-500/30">
+                  {selectedUnit.kategori_area}
+                </span>
+              </div>
+              <h3 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white mt-2">
+                {selectedUnit.kode_unit} — {selectedUnit.nama_unit}
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Menampilkan <strong>{unitRules.all.length} daftar kondisi</strong> (
+                {unitRules.specificCount} aturan spesifik {selectedUnit.nama_unit} +{" "}
+                {unitRules.generalCount} aturan umum Semua Unit). Centang kondisi bahaya yang
+                terlihat di ruangan.
+              </p>
+            </div>
+
+            {/* Navigasi 5 Tab Dimensi Bahaya */}
+            <div className="flex gap-2 overflow-x-auto py-3.5 border-b border-gray-100 dark:border-gray-800">
+              {dimensiList.map((dim, idx) => {
+                const countCheckedInDim = unitRules.all.filter(
+                  (r) =>
+                    Number(r.id_dimensi) === Number(dim.id) &&
+                    checklistState[`${selectedUnit.id}_${r.id}`]?.isIfChecked
+                ).length;
+
+                return (
+                  <button
+                    key={dim.id}
+                    type="button"
+                    onClick={() => setActiveDimensiId(dim.id)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
+                      Number(activeDimensiId) === Number(dim.id)
+                        ? "bg-brand-600 text-white shadow-sm"
+                        : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300"
+                    }`}
+                  >
+                    <span>
+                      {idx + 1}. {dim.nama_dimensi}
+                    </span>
+                    {countCheckedInDim > 0 && (
+                      <span className="bg-amber-400 text-gray-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">
+                        {countCheckedInDim}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Daftar Checklist Kondisi IF & AND */}
+            <div className="divide-y divide-gray-100 dark:divide-gray-800 mt-2">
+              {rulesInActiveTab.length === 0 ? (
+                <p className="py-10 text-center text-xs text-gray-500">
+                  Tidak ada daftar kondisi untuk dimensi bahaya ini pada unit terpilih.
                 </p>
-              </div>
+              ) : (
+                rulesInActiveTab.map((rule) => {
+                  const key = `${selectedUnit.id}_${rule.id}`;
+                  const itemState: ChecklistFactState = checklistState[key] || {
+                    isIfChecked: false,
+                    isAndChecked: false,
+                    catatan: "",
+                    fotoFile: null,
+                  };
+                  const hasAnd = Boolean(rule.kondisi_and && rule.kondisi_and.trim() !== "");
+                  const willFire = itemState.isIfChecked && (!hasAnd || itemState.isAndChecked);
 
-              <div className="space-y-4 text-sm bg-black/20 p-4 rounded-xl backdrop-blur-sm border border-white/10 mt-8">
-                <h4 className="font-bold text-white mb-2">
-                  Panduan Hak Akses:
-                </h4>
-                <div className="flex gap-2 items-start text-brand-50">
-                  <span className="mt-0.5">🛡️</span>
-                  <p>
-                    <strong>Komite K3RS:</strong> Pemantauan lintas unit &amp;
-                    tindak lanjut mitigasi.
-                  </p>
-                </div>
-                <div className="flex gap-2 items-start text-brand-50">
-                  <span className="mt-0.5">🏥</span>
-                  <p>
-                    <strong>Nakes / Staf:</strong> Input kondisi bahaya dan
-                    evaluasi risiko pada unit kerja.
-                  </p>
-                </div>
-              </div>
+                  return (
+                    <div
+                      key={rule.id}
+                      className={`py-4 px-3.5 rounded-xl my-1.5 transition-colors ${
+                        willFire
+                          ? "bg-red-50/70 border border-red-200 dark:bg-red-950/20 dark:border-red-800/60"
+                          : itemState.isIfChecked
+                            ? "bg-amber-50/60 border border-amber-200 dark:bg-amber-950/20 dark:border-amber-800/60"
+                            : "hover:bg-gray-50/70 dark:hover:bg-gray-800/40"
+                      }`}
+                    >
+                      {/* Checkbox 1: Kondisi Utama (IF) */}
+                      <label className="flex items-start gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={isReadOnlyMode}
+                          checked={itemState.isIfChecked}
+                          onChange={() => handleToggleIf(rule)}
+                          className="mt-1 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                        />
+                        <div className="flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-mono font-bold text-gray-500">
+                              {rule.kode_rule}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                              Kondisi Utama (IF)
+                            </span>
+                            {rule.id_unit === null ? (
+                              <span className="text-[11px] text-gray-400">
+                                • Umum Semua Unit
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-semibold text-teal-600 dark:text-teal-400">
+                                • Khusus {selectedUnit.nama_unit}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white mt-1">
+                            {rule.kondisi_if}
+                          </p>
+                        </div>
+                      </label>
+
+                      {/* Checkbox 2: Kondisi Penyerta (AND) */}
+                      {itemState.isIfChecked && (
+                        <div className="mt-3 ml-7 pl-3.5 border-l-2 border-brand-500 space-y-3">
+                          {hasAnd && (
+                            <label className="flex items-start gap-3 p-3 rounded-xl bg-white border border-gray-200 cursor-pointer dark:bg-gray-800 dark:border-gray-700">
+                              <input
+                                type="checkbox"
+                                disabled={isReadOnlyMode}
+                                checked={itemState.isAndChecked}
+                                onChange={() => handleToggleAnd(rule)}
+                                className="mt-0.5 h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                              />
+                              <div className="flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                                    Kondisi Penyerta ({rule.operator_logika || "AND"})
+                                  </span>
+                                  {willFire && (
+                                    <span className="text-[11px] font-bold text-red-600 dark:text-red-400">
+                                      ● Syarat Terpenuhi (Aturan Siap Menyala)
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs font-medium text-gray-800 dark:text-gray-200 mt-1">
+                                  {rule.kondisi_and}
+                                </p>
+                              </div>
+                            </label>
+                          )}
+
+                          {!isReadOnlyMode && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <input
+                                type="text"
+                                placeholder="Catatan lokasi/detail temuan (opsional)..."
+                                value={itemState.catatan || ""}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                                  handleCatatanChange(rule.id, e.target.value)
+                                }
+                                className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                              />
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                                  handleFotoChange(rule.id, e.target.files?.[0] || null)
+                                }
+                                className="text-xs text-gray-600 dark:text-gray-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-200 file:text-gray-700 dark:file:bg-gray-700 dark:file:text-gray-200"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
-          </div>
 
-          {/* Panel Kanan: Form */}
-          <div className="w-full md:w-2/3 flex flex-col h-full bg-gray-50/30 dark:bg-transparent max-h-[90vh]">
-            <div className="shrink-0 flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
-              <h3 className="text-xl font-bold text-gray-800 dark:text-white/90 md:hidden">
-                {editId ? "Edit Pengguna" : "Tambah Pengguna"}
-              </h3>
-              <h3 className="hidden md:block text-lg font-bold text-gray-400 uppercase tracking-widest">
-                Kredensial &amp; Profil Unit
-              </h3>
-              <button
-                onClick={handleCloseModal}
-                className="rounded-full p-2 text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition-colors dark:hover:bg-gray-700"
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+            {/* Tombol Utama "Proses Prediksi Risiko" */}
+            {!isReadOnlyMode && (
+              <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-gray-500 font-medium">
+                  Fakta di Memori Kerja: <strong>{workingMemoryStats.ifCount}</strong> kondisi
+                  dicentang (
+                  <strong className="text-red-600 dark:text-red-400">
+                    {workingMemoryStats.readyFireCount} aturan siap menyala
+                  </strong>
+                  )
+                </div>
+
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={handleProsesPrediksiRisiko}
+                  className="rounded-full bg-brand-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-brand-500/20 hover:bg-brand-700 transition-all active:scale-95 disabled:opacity-50"
                 >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-6">
-              <form
-                id="penggunaForm"
-                onSubmit={handleSave}
-                className="space-y-5"
-              >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                      ID Pengguna (NIP / Kode){" "}
-                      <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      name="id_pengguna"
-                      type="text"
-                      value={formData.id_pengguna}
-                      onChange={handleInputChange}
-                      className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.id_pengguna ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                      placeholder="Contoh: IGD-001"
-                    />
-                    {errors.id_pengguna && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-500">
-                        {errors.id_pengguna[0]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                      Nama Lengkap <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      name="nama_lengkap"
-                      type="text"
-                      value={formData.nama_lengkap}
-                      onChange={handleInputChange}
-                      className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.nama_lengkap ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                      placeholder="Nama Lengkap beserta gelar"
-                    />
-                    {errors.nama_lengkap && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-500">
-                        {errors.nama_lengkap[0]}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                      Unit Kerja <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="id_unit"
-                      value={formData.id_unit}
-                      onChange={handleInputChange}
-                      className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.id_unit ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                    >
-                      <option value="">Pilih Unit Kerja...</option>
-                      {unitList.map((unit) => (
-                        <option key={unit.id} value={unit.id}>
-                          {unit.nama_unit} ({unit.kode_unit})
-                        </option>
-                      ))}
-                    </select>
-                    {errors.id_unit && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-500">
-                        {errors.id_unit[0]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                      Role / Hak Akses <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="role"
-                      value={formData.role}
-                      onChange={handleInputChange}
-                      className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.role ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                    >
-                      <option value="">Pilih Role...</option>
-                      <option value="1">Super Admin</option>
-                      <option value="2">Manajemen RS</option>
-                      <option value="3">Komite K3 RS</option>
-                      <option value="4">Nakes / Staf</option>
-                    </select>
-                    {errors.role && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-500">
-                        {errors.role[0]}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                      Jenis Profesi <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="jenis_profesi"
-                      value={formData.jenis_profesi}
-                      onChange={handleInputChange}
-                      className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.jenis_profesi ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                    >
-                      <option value="">Pilih Profesi...</option>
-                      <option value="Dokter">Dokter</option>
-                      <option value="Perawat">Perawat</option>
-                      <option value="Bidan">Bidan</option>
-                      <option value="Analis Kesehatan">Analis Kesehatan</option>
-                      <option value="Apoteker/TTK">Apoteker/TTK</option>
-                      <option value="Radiografer">Radiografer</option>
-                      <option value="Tenaga K3">Tenaga K3</option>
-                      <option value="Non-Kesehatan">Non-Kesehatan</option>
-                      <option value="Lainnya">Lainnya</option>
-                    </select>
-                    {errors.jenis_profesi && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-500">
-                        {errors.jenis_profesi[0]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                      Masa Kerja <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="masa_kerja"
-                      value={formData.masa_kerja}
-                      onChange={handleInputChange}
-                      className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.masa_kerja ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                    >
-                      <option value="">Pilih Masa Kerja...</option>
-                      <option value="< 1 tahun">&lt; 1 tahun</option>
-                      <option value="1-5 tahun">1-5 tahun</option>
-                      <option value="6-10 tahun">6-10 tahun</option>
-                      <option value="> 10 tahun">&gt; 10 tahun</option>
-                    </select>
-                    {errors.masa_kerja && (
-                      <p className="mt-1.5 text-xs font-semibold text-red-500">
-                        {errors.masa_kerja[0]}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-sm font-bold text-gray-700 dark:text-gray-300">
-                    Password{" "}
-                    {editId === null && <span className="text-red-500">*</span>}
-                  </label>
-                  <input
-                    name="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={handleInputChange}
-                    className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-2.5 text-sm focus:outline-none focus:ring-4 transition-all dark:bg-gray-800 dark:text-white ${errors.password ? "border-red-500 focus:border-red-500 focus:ring-red-500/10" : "border-gray-300 focus:border-brand-500 focus:ring-brand-500/10 dark:border-gray-700"}`}
-                    placeholder={
-                      editId
-                        ? "Kosongkan jika tidak ingin mengubah password"
-                        : "Min. 8 karakter (Huruf besar, kecil, angka, simbol)"
-                    }
-                  />
-                  {errors.password && (
-                    <p className="mt-1.5 text-xs font-semibold text-red-500">
-                      {errors.password[0]}
-                    </p>
-                  )}
-                </div>
-              </form>
-            </div>
-
-            <div className="shrink-0 flex items-center justify-end gap-3 p-6 border-t border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900 mt-auto">
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="rounded-xl border border-gray-300 px-6 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 transition-colors dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                form="penggunaForm"
-                disabled={isSaving}
-                className="rounded-xl bg-brand-600 px-8 py-2.5 text-sm font-bold text-white hover:bg-brand-700 transition-all shadow-md shadow-brand-500/20 active:scale-95 disabled:opacity-50"
-              >
-                {isSaving
-                  ? "Menyimpan..."
-                  : editId
-                    ? "Simpan Perubahan"
-                    : "Simpan Pengguna"}
-              </button>
-            </div>
+                  {processing ? "Memproses Mesin Inferensi..." : "Proses Prediksi Risiko"}
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* ================================================================= */}
+          {/* TAHAP 3: OUTPUT — 4 KOMPONEN HASIL & MITIGASI BERJENJANG NIOSH    */}
+          {/* ================================================================= */}
+          {outputData && (
+            <div className="space-y-6">
+              {/* KOMPONEN OUTPUT 4: Pita Notifikasi Peringatan Dini (Early Warning) */}
+              {outputData.inspection.is_early_warning && (
+                <div className="p-4 rounded-2xl bg-red-600 text-white shadow-md border border-red-700 flex items-start gap-3">
+                  <span className="px-2.5 py-0.5 text-xs font-black bg-white text-red-700 rounded-full shrink-0">
+                    [!] PERINGATAN DINI
+                  </span>
+                  <div className="text-xs leading-relaxed">
+                    <strong>
+                      Unit {selectedUnit.nama_unit} berada pada Level{" "}
+                      {outputData.inspection.status_risiko_akhir.toUpperCase()}
+                    </strong>{" "}
+                    ({outputData.criticalAndHigh.map((d) => d.aturan_k3?.kode_rule).join(", ")}) —
+                    Membutuhkan tindak lanjut segera sesuai batas waktu respons dan diteruskan ke
+                    Dashboard Komite K3RS &amp; Direktur.
+                  </div>
+                </div>
+              )}
+
+              {/* KOMPONEN OUTPUT 1: Kartu Status Risiko Utama Unit Kerja */}
+              {(() => {
+                const heroTheme = getRiskTheme(outputData.inspection.status_risiko_akhir);
+                const kategoriAkhir = outputData.inspection.kategori_resiko_akhir;
+
+                return (
+                  <div className={`rounded-2xl p-6 border shadow-sm ${heroTheme.heroCard}`}>
+                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider opacity-90">
+                          Tahap 3 • Hasil Prediksi Risiko Utama Unit Kerja
+                        </span>
+                        <h3 className="text-2xl font-black mt-1">
+                          Status Unit {selectedUnit.nama_unit}: {heroTheme.label}
+                        </h3>
+                        <p className={`text-xs mt-1.5 font-medium ${heroTheme.heroSub}`}>
+                          <strong>Batas Waktu Respons:</strong>{" "}
+                          {kategoriAkhir?.prioritas_respon
+                            ? `${kategoriAkhir.prioritas_respon} — ${kategoriAkhir.makna_resiko || ""}`
+                            : heroTheme.defaultWaktu}
+                        </p>
+                      </div>
+
+                      <div className="bg-black/15 rounded-2xl px-5 py-3.5 text-right shrink-0">
+                        <p className="text-[11px] uppercase font-semibold opacity-90">
+                          Total Bahaya Terdeteksi
+                        </p>
+                        <p className="text-xl font-black">
+                          {outputData.inspection.total_aturan_aktif} Aturan Aktif
+                        </p>
+                        <p className="text-[11px] opacity-85">
+                          dari 5 Dimensi ({outputData.inspection.total_aturan_dievaluasi} aturan
+                          dievaluasi)
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* KOMPONEN OUTPUT 2: Rincian Profil Risiko per 5 Dimensi Bahaya */}
+              <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6 dark:border-gray-800 dark:bg-gray-900">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-3.5">
+                  Profil Risiko per 5 Dimensi Bahaya
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  {outputData.profilDimensi.map((item) => {
+                    const dimTheme = getRiskTheme(item.level);
+                    return (
+                      <div
+                        key={item.dimensi.id}
+                        className={`p-3.5 rounded-xl border ${dimTheme.dimCard}`}
+                      >
+                        <p className="text-xs font-bold">{item.dimensi.nama_dimensi}</p>
+                        <p className="text-xs font-black mt-1">{item.level}</p>
+                        <p className="text-[11px] mt-1.5 opacity-90">
+                          {item.firedRules.length === 0
+                            ? "0 aturan aktif"
+                            : `${item.firedRules.length} aturan aktif (${item.firedRules
+                                .map((r) => r.aturan_k3?.kode_rule)
+                                .join(", ")})`}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* KOMPONEN OUTPUT 3: Tabel Instruksi Tindakan & Rekomendasi Mitigasi Berjenjang NIOSH */}
+              <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6 dark:border-gray-800 dark:bg-gray-900">
+                <div className="mb-4">
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                    Instruksi Tindakan Langsung &amp; Rekomendasi Mitigasi Berjenjang NIOSH
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    Diurutkan berdasarkan efektivitas pengendalian NIOSH (Eliminasi → Substitusi →
+                    Rekayasa Teknik → Administratif → APD)
+                  </p>
+                </div>
+
+                {outputData.sortedMitigasi.length === 0 ? (
+                  <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-4 dark:bg-emerald-950/30 dark:border-emerald-800 dark:text-emerald-300">
+                    Seluruh kondisi kerja pada <strong>{selectedUnit.nama_unit}</strong> dalam
+                    keadaan aman. Pertahankan kepatuhan SOP K3RS dan lakukan inspeksi rutin sesuai
+                    jadwal.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-gray-600 dark:text-gray-400">
+                      <thead className="bg-gray-50/80 border-b border-gray-100 text-gray-700 dark:bg-gray-800/50 dark:border-gray-700 dark:text-gray-300">
+                        <tr>
+                          <th className="px-4 py-3 font-bold">Hierarki NIOSH</th>
+                          <th className="px-4 py-3 font-bold">Aturan &amp; Level Risiko</th>
+                          <th className="px-4 py-3 font-bold">Tindakan Langsung (THEN)</th>
+                          <th className="px-4 py-3 font-bold">Mitigasi Jangka Panjang</th>
+                          <th className="px-4 py-3 font-bold">Dasar Regulasi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                        {outputData.sortedMitigasi.map((det) => {
+                          const riskBadge = getRiskTheme(det.kategori_resiko?.level_reisko);
+                          return (
+                            <tr
+                              key={det.id}
+                              className="align-top hover:bg-gray-50/50 dark:hover:bg-gray-800/40"
+                            >
+                              <td className="px-4 py-3 font-bold text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                                {det.hierarki_niosh?.urutan_efektivitas
+                                  ? `${det.hierarki_niosh.urutan_efektivitas}. `
+                                  : ""}
+                                {det.hierarki_niosh?.nama_hierarki || "Pengendalian K3"}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className="font-mono font-bold text-gray-900 dark:text-white block">
+                                  {det.aturan_k3?.kode_rule}
+                                </span>
+                                <span
+                                  className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${riskBadge.badge}`}
+                                >
+                                  {riskBadge.label}
+                                </span>
+                                <p className="text-gray-600 dark:text-gray-400 mt-1">
+                                  {det.aturan_k3?.kondisi_if}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3 font-semibold text-gray-900 dark:text-gray-200">
+                                {det.tindakan_then || "-"}
+                              </td>
+                              <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
+                                {det.rekomendasi_mitigasi || "-"}
+                              </td>
+                              <td className="px-4 py-3 text-gray-600 dark:text-gray-400 font-medium">
+                                {det.dasar_regulasi || "-"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Panel Verifikasi Manajemen RS (Role "2") */}
+                {isReadOnlyMode && (
+                  <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
+                    {outputData.inspection.status_verifikasi === "disetujui" ? (
+                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-2 rounded-xl border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30">
+                        ✓ Laporan telah diverifikasi oleh{" "}
+                        {outputData.inspection.verifikator?.nama_lengkap || "Manajemen RS"}
+                      </span>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          placeholder="Catatan arahan Manajemen RS (opsional)..."
+                          value={catatanVerifikasi}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                            setCatatanVerifikasi(e.target.value)
+                          }
+                          className="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={processing}
+                          onClick={handleVerifikasi}
+                          className="rounded-full bg-amber-500 hover:bg-amber-600 px-5 py-2 text-xs font-bold text-white shadow-sm transition-all"
+                        >
+                          {processing ? "Memproses..." : "Verifikasi & Setujui Laporan Unit"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-      </Modal>
+      </div>
     </div>
   );
 }

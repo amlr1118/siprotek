@@ -194,6 +194,7 @@ const AppSidebar: React.FC = () => {
             pro: false,
             allowedRoles: [1],
           },
+          
         ],
       },
     ];

@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             DimensiBahayaSeeder::class,
             KategoriResikoSeeder::class,
             HierarkiNioshSeeder::class,
+            AturanK3Seeder::class,
         ]);
     }
 

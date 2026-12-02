@@ -6,6 +6,8 @@ import PemeriksaanDokterComponent from "../../components/dashboard/PemeriksaanDo
 import EdukasiGiziComponent from "../../components/dashboard/EdukasiGiziComponent";
 import DashboardAdmin from "../../components/dashboard/DashboardAdmin";
 import PageMeta from "../../components/common/PageMeta";
+
+import PemeriksaanUnitPage from "../../components/dashboard/PemeriksaanUnit";
 import { useAuth } from "../../context/AuthContext";
 
 export default function Home() {
@@ -47,26 +49,22 @@ export default function Home() {
 
         {hasAccess([2]) && (
           <div className="col-span-12">
-            {/* <PemeriksaanComponent /> */}
+            <PemeriksaanUnitPage />
           </div>
         )}
 
         {hasAccess([1]) && (
           <div className="col-span-12">
-            {/* <PemeriksaanDokterComponent /> */}
+            <PemeriksaanUnitPage />
           </div>
         )}
 
         {hasAccess([3]) && (
-          <div className="col-span-12">
-            {/* <EdukasiGiziComponent /> */}
-          </div>
+          <div className="col-span-12">{/* <EdukasiGiziComponent /> */}</div>
         )}
 
         {hasAccess([4]) && (
-          <div className="col-span-12">
-            {/* <ApotekComponent /> */}
-          </div>
+          <div className="col-span-12">{/* <ApotekComponent /> */}</div>
         )}
 
         {/* {hasAccess([6]) && (
