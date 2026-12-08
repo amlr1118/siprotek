@@ -7,11 +7,8 @@ import DimensiBahayaComponent from "./components/master-data/DimensiBahayaCompon
 import KategoriResikoComponent from "./components/master-data/KategoriResikoComponent";
 import HierarkiNioshComponent from "./components/master-data/HierarkiNioshComponent";
 import AturanK3Component from "./components/master-data/AturanK3Component";
-import JadwalKegiatanComponent from "./components/master-data/JadwalKegiatanComponent";
-import DetailAbsen from "./components/dashboard/DetailAbsen";
-import ArsipKegiatan from "./components/arsip/ArsipKegiatanComponent";
-import ArsipPemeriksaanComponent from "./components/arsip/ArsipPemeriksaanComponent";
-import DataPanganLokalComponent from "./components/master-data/DataPanganLokalComponent";
+import PemeriksaanUnitPage from "./components/dashboard/PemeriksaanUnit";
+import UserProfilePage from "./components/UserProfile/UserProfilePage";
 import AppLayout from "./layout/AppLayout";
 import { ScrollToTop } from "./components/common/ScrollToTop";
 import Home from "./pages/Dashboard/Home";
@@ -40,6 +37,16 @@ export default function App() {
             />
 
             {/* RUTE TERBATAS: Hanya Administrasi (5) dan PIC (6) yang bisa Kelola Pengguna */}
+            
+            <Route
+              path="/pemeriksaan-unit"
+              element={
+                <PrivateRoute allowedRoles={[1,2,3,4]}>
+                  <PemeriksaanUnitPage />
+                </PrivateRoute>
+              }
+            />
+            
             <Route
               path="/pengguna"
               element={
@@ -94,49 +101,11 @@ export default function App() {
               }
             />
 
-            
-
             <Route
-              path="/jadwal-kegiatan"
+              path="/profile"
               element={
-                <PrivateRoute allowedRoles={[5, 6]}>
-                  <JadwalKegiatanComponent />
-                </PrivateRoute>
-              }
-            />
-
-            <Route
-              path="/pangan-lokal"
-              element={
-                <PrivateRoute allowedRoles={[3, 6]}>
-                  <DataPanganLokalComponent />
-                </PrivateRoute>
-              }
-            />
-
-            <Route
-              path="/absen/:kegiatanId"
-              element={
-                <PrivateRoute allowedRoles={[5, 6]}>
-                  <DetailAbsen />
-                </PrivateRoute>
-              }
-            />
-
-            <Route
-              path="/arsip-kegiatan"
-              element={
-                <PrivateRoute allowedRoles={[5, 6]}>
-                  <ArsipKegiatan />
-                </PrivateRoute>
-              }
-            />
-
-            <Route
-              path="/arsip-pemeriksaan"
-              element={
-                <PrivateRoute allowedRoles={[1, 2, 3, 6]}>
-                  <ArsipPemeriksaanComponent />
+                <PrivateRoute allowedRoles={[1,2,3,4]}>
+                  <UserProfilePage />
                 </PrivateRoute>
               }
             />

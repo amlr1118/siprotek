@@ -11,7 +11,7 @@ export interface UnitKerja {
   kode_unit: string;
   nama_unit: string;
   kategori_area: string;
-  status_resiko_akhir: string;
+  status_resiko_akhir?: string;
 }
 
 export interface UserProfile {
@@ -31,22 +31,6 @@ export interface DimensiBahaya {
   deskripsi?: string | null;
 }
 
-export interface KategoriResiko {
-  id: number;
-  level_reisko: string;
-  bobot_prioritas: number;
-  makna_resiko?: string | null;
-  prioritas_respon?: string | null;
-  kode_warna?: string | null;
-}
-
-export interface HierarkiNiosh {
-  id: number;
-  urutan_efektivitas: number;
-  nama_hierarki: string;
-  deskripsi_kendali?: string | null;
-}
-
 export interface AturanK3 {
   id: number;
   kode_rule: string;
@@ -64,9 +48,6 @@ export interface AturanK3 {
   rekomendasi_mitigasi?: string | null;
   basis_temuan_tahap1?: string | null;
   status_aturan: number | boolean;
-  relasi_aturan_k3_ke_dimensi_bahaya?: DimensiBahaya;
-  relasi_aturan_k3_ke_kategori_resiko?: KategoriResiko;
-  relasi_aturan_k3_ke_hierarki_niosh?: HierarkiNiosh;
 }
 
 export interface DetailInputFakta {
@@ -77,19 +58,6 @@ export interface DetailInputFakta {
   is_and_checked: boolean;
   catatan_lapangan?: string | null;
   foto_bukti?: string | null;
-}
-
-export interface DetailEvaluasiAturan {
-  id: number;
-  id_penilaian: number;
-  id_aturan: number;
-  id_kategori_resiko: number;
-  tindakan_then?: string | null;
-  rekomendasi_mitigasi?: string | null;
-  dasar_regulasi?: string | null;
-  status_tindak_lanjut: "belum" | "proses" | "selesai";
-  relasi_detail_evaluasi_aturan_ke_aturan_k3?: AturanK3;
-  relasi_detail_evaluasi_aturan_ke_kategori_resiko?: KategoriResiko;
 }
 
 export interface PenilaianResiko {
@@ -103,16 +71,7 @@ export interface PenilaianResiko {
   id_resiko_tertinggi?: number | null;
   status_risiko_akhir: string;
   is_early_warning: boolean;
-  status_verifikasi: "menunggu" | "disetujui";
-  verifikator_id?: number | null;
-  verified_at?: string | null;
-  catatan_verifikasi?: string | null;
-  verifikator_nama?: string | null;
-  relasi_penilaian_resiko_ke_unit_kerja?: UnitKerja;
-  relasi_penilaian_resiko_ke_user?: { id: number; nama_lengkap: string };
-  relasi_penilaian_resiko_ke_kategori_resiko?: KategoriResiko | null;
   relasi_penilaian_resiko_ke_detail_input_fakta?: DetailInputFakta[];
-  relasi_penilaian_resiko_ke_detail_evaluasi_aturan?: DetailEvaluasiAturan[];
 }
 
 interface ChecklistFactState {
@@ -122,32 +81,8 @@ interface ChecklistFactState {
   fotoFile: File | null;
 }
 
-interface RiskTheme {
-  label: string;
-  badge: string;
-  heroCard: string;
-  heroSub: string;
-  dimCard: string;
-  defaultWaktu: string;
-}
-
-interface DimensiProfileItem {
-  dimensi: DimensiBahaya;
-  level: string;
-  bobot: number;
-  firedRules: DetailEvaluasiAturan[];
-}
-
-interface OutputSummary {
-  inspection: PenilaianResiko;
-  firedRules: DetailEvaluasiAturan[];
-  profilDimensi: DimensiProfileItem[];
-  sortedMitigasi: DetailEvaluasiAturan[];
-  criticalAndHigh: DetailEvaluasiAturan[];
-}
-
 // ============================================================================
-// FUNGSI BANTUAN ROLE & LEVEL RISIKO
+// FUNGSI BANTUAN ROLE
 // ============================================================================
 
 const getRoleName = (roleId?: string | number): string => {
@@ -180,61 +115,8 @@ const getRoleBadgeColor = (roleId?: string | number): string => {
   }
 };
 
-const getRiskTheme = (levelRaw?: string): RiskTheme => {
-  const level = (levelRaw || "Rendah").toLowerCase();
-  if (level.includes("kritis") || level.includes("ekstrem")) {
-    return {
-      label: "KRITIS",
-      badge:
-        "bg-red-100 text-red-800 border-red-300 dark:bg-red-500/20 dark:text-red-300 dark:border-red-500/40",
-      heroCard: "bg-red-600 text-white border-red-700",
-      heroSub: "text-red-100",
-      dimCard:
-        "bg-red-50 border-red-300 text-red-900 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200",
-      defaultWaktu:
-        "SEGERA (≤ 24 Jam) — Potensi fatal/kematian; hentikan aktivitas berbahaya",
-    };
-  }
-  if (level.includes("tinggi")) {
-    return {
-      label: "TINGGI",
-      badge:
-        "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-500/20 dark:text-orange-300 dark:border-orange-500/40",
-      heroCard: "bg-orange-500 text-white border-orange-600",
-      heroSub: "text-orange-100",
-      dimCard:
-        "bg-orange-50 border-orange-300 text-orange-900 dark:bg-orange-950/40 dark:border-orange-800 dark:text-orange-200",
-      defaultWaktu:
-        "MENDESAK (≤ 72 Jam) — Perlu tindakan korektif segera oleh unit & K3RS",
-    };
-  }
-  if (level.includes("sedang")) {
-    return {
-      label: "SEDANG",
-      badge:
-        "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/40",
-      heroCard: "bg-amber-400 text-gray-900 border-amber-500",
-      heroSub: "text-amber-950",
-      dimCard:
-        "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200",
-      defaultWaktu:
-        "TERJADWAL (≤ 1 Minggu) — Lakukan perbaikan administratif/teknis terjadwal",
-    };
-  }
-  return {
-    label: "RENDAH / AMAN",
-    badge:
-      "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40",
-    heroCard: "bg-emerald-600 text-white border-emerald-700",
-    heroSub: "text-emerald-100",
-    dimCard:
-      "bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200",
-    defaultWaktu: "PEMANTAUAN RUTIN — Kondisi kerja aman sesuai standar K3RS",
-  };
-};
-
 // ============================================================================
-// KOMPONEN UTAMA
+// KOMPONEN UTAMA FORM PEMERIKSAAN UNIT
 // ============================================================================
 
 export default function PemeriksaanUnitPage(): React.ReactElement {
@@ -245,9 +127,6 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
   const [units, setUnits] = useState<UnitKerja[]>([]);
   const [dimensiList, setDimensiList] = useState<DimensiBahaya[]>([]);
   const [aturanList, setAturanList] = useState<AturanK3[]>([]);
-  const [latestInspections, setLatestInspections] = useState<
-    Record<number, PenilaianResiko>
-  >({});
 
   const [selectedUnitId, setSelectedUnitId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -262,7 +141,6 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
   const [checklistState, setChecklistState] = useState<
     Record<string, ChecklistFactState>
   >({});
-  const [catatanVerifikasi, setCatatanVerifikasi] = useState<string>("");
 
   const fetchInitData = async (): Promise<void> => {
     setLoading(true);
@@ -274,7 +152,6 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
       setUnits(data.units || []);
       setDimensiList(data.dimensi || []);
       setAturanList(data.aturan || []);
-      setLatestInspections(data.latest_inspections || {});
 
       if (data.units?.length > 0) {
         setSelectedUnitId(data.units[0].id);
@@ -283,7 +160,7 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
         setActiveDimensiId(data.dimensi[0].id);
       }
 
-      // Pulihkan fakta input dari relasi_penilaian_resiko_ke_detail_input_fakta
+      // Pulihkan fakta input terakhir agar siap untuk inspeksi ulang (re-assessment)
       const restored: Record<string, ChecklistFactState> = {};
       Object.values(
         (data.latest_inspections || {}) as Record<string, PenilaianResiko>
@@ -492,25 +369,21 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
 
       const hasil: PenilaianResiko = response.data.data;
 
-      setLatestInspections((prev) => ({
-        ...prev,
-        [selectedUnit.id]: hasil,
-      }));
-      setUnits((prev) =>
-        prev.map((u) =>
-          u.id === selectedUnit.id
-            ? { ...u, status_resiko_akhir: hasil.status_risiko_akhir }
-            : u
-        )
-      );
-
-      Swal.fire({
+      const alertResult = await Swal.fire({
         icon: hasil.is_early_warning ? "warning" : "success",
-        title: "Prediksi Risiko Selesai!",
-        html: `Status Risiko <b>${selectedUnit.nama_unit}</b>: <b>${hasil.status_risiko_akhir.toUpperCase()}</b> (${hasil.total_aturan_aktif} aturan aktif).`,
-        timer: 2200,
-        showConfirmButton: false,
+        title: "Pemeriksaan & Prediksi Selesai!",
+        html: `Hasil untuk <b>${selectedUnit.nama_unit}</b>: Level Risiko <b>${hasil.status_risiko_akhir.toUpperCase()}</b> (${hasil.total_aturan_aktif} aturan aktif).`,
+        showCancelButton: true,
+        confirmButtonColor: "#0d9488",
+        cancelButtonColor: "#6b7280",
+        confirmButtonText: "Lihat Hasil di Dashboard →",
+        cancelButtonText: "Tetap di Form",
+        reverseButtons: true,
       });
+
+      if (alertResult.isConfirmed) {
+        window.location.assign("/");
+      }
     } catch (error: any) {
       console.error(error);
       Swal.fire(
@@ -523,149 +396,6 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
       setProcessing(false);
     }
   };
-
-  const handleVerifikasi = async (): Promise<void> => {
-    if (!selectedUnit) return;
-    const activeResult = latestInspections[selectedUnit.id];
-    if (!activeResult) return;
-
-    const confirm = await Swal.fire({
-      title: "Verifikasi Laporan Unit?",
-      html: `Setujui hasil penilaian risiko dan mitigasi K3RS untuk unit <b>${selectedUnit.nama_unit}</b>?`,
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: "#0d9488",
-      cancelButtonColor: "#6b7280",
-      confirmButtonText: "Ya, Verifikasi!",
-      cancelButtonText: "Batal",
-      reverseButtons: true,
-    });
-
-    if (!confirm.isConfirmed) return;
-
-    setProcessing(true);
-    try {
-      const response = await api.patch(
-        `/pemeriksaan-unit/${activeResult.id}/verifikasi`,
-        {
-          catatan_verifikasi: catatanVerifikasi,
-        }
-      );
-
-      const verifikatorNama =
-        response.data?.verifikator?.nama_lengkap ||
-        currentUser?.nama_lengkap ||
-        "Manajemen RS";
-
-      setLatestInspections((prev) => ({
-        ...prev,
-        [selectedUnit.id]: {
-          ...prev[selectedUnit.id],
-          status_verifikasi: "disetujui",
-          verifikator_nama: verifikatorNama,
-        },
-      }));
-
-      Swal.fire({
-        icon: "success",
-        title: "Terverifikasi!",
-        text: `Laporan ${selectedUnit.nama_unit} resmi disetujui.`,
-        timer: 1800,
-        showConfirmButton: false,
-      });
-    } catch (error: any) {
-      console.error(error);
-      Swal.fire(
-        "Gagal!",
-        error?.response?.data?.message || "Gagal memverifikasi laporan unit.",
-        "error"
-      );
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  // Olah 4 Komponen Output dari relasi_penilaian_resiko_ke_detail_evaluasi_aturan
-  const outputData: OutputSummary | null = useMemo(() => {
-    if (!selectedUnit) return null;
-    const insp = latestInspections[selectedUnit.id];
-    if (!insp) return null;
-
-    const firedRules =
-      insp.relasi_penilaian_resiko_ke_detail_evaluasi_aturan || [];
-
-    // 1. Profil Risiko per 5 Dimensi Bahaya
-    const profilDimensi: DimensiProfileItem[] = dimensiList.map((dim) => {
-      const firedInDim = firedRules.filter(
-        (d) =>
-          Number(d.relasi_detail_evaluasi_aturan_ke_aturan_k3?.id_dimensi) ===
-          Number(dim.id)
-      );
-
-      if (firedInDim.length === 0) {
-        return {
-          dimensi: dim,
-          level: "RENDAH / AMAN",
-          bobot: 1,
-          firedRules: [],
-        };
-      }
-
-      let maxBobot = 1;
-      let topLevel = "RENDAH";
-      firedInDim.forEach((d) => {
-        const kat = d.relasi_detail_evaluasi_aturan_ke_kategori_resiko;
-        const b = Number(kat?.bobot_prioritas || 1);
-        if (b > maxBobot) {
-          maxBobot = b;
-          topLevel = kat?.level_reisko || "RENDAH";
-        }
-      });
-
-      return {
-        dimensi: dim,
-        level: topLevel.toUpperCase(),
-        bobot: maxBobot,
-        firedRules: firedInDim,
-      };
-    });
-
-    // 2. Urutkan Rekomendasi Mitigasi sesuai Hierarki NIOSH (urutan_efektivitas 1 -> 5)
-    const sortedMitigasi = [...firedRules].sort((a, b) => {
-      const orderA = Number(
-        a.relasi_detail_evaluasi_aturan_ke_aturan_k3
-          ?.relasi_aturan_k3_ke_hierarki_niosh?.urutan_efektivitas || 99
-      );
-      const orderB = Number(
-        b.relasi_detail_evaluasi_aturan_ke_aturan_k3
-          ?.relasi_aturan_k3_ke_hierarki_niosh?.urutan_efektivitas || 99
-      );
-      if (orderA !== orderB) return orderA - orderB;
-      const bobotA = Number(
-        a.relasi_detail_evaluasi_aturan_ke_kategori_resiko?.bobot_prioritas || 0
-      );
-      const bobotB = Number(
-        b.relasi_detail_evaluasi_aturan_ke_kategori_resiko?.bobot_prioritas || 0
-      );
-      return bobotB - bobotA;
-    });
-
-    const criticalAndHigh = firedRules.filter(
-      (d) =>
-        Number(
-          d.relasi_detail_evaluasi_aturan_ke_kategori_resiko?.bobot_prioritas ||
-            0
-        ) >= 3
-    );
-
-    return {
-      inspection: insp,
-      firedRules,
-      profilDimensi,
-      sortedMitigasi,
-      criticalAndHigh,
-    };
-  }, [selectedUnit, latestInspections, dimensiList]);
 
   if (loading) {
     return (
@@ -716,7 +446,7 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
   );
 
   return (
-    <div className="space-y-6 mt-8">
+    <div className="space-y-6 mt-8 pb-10">
       {/* HEADER & METADATA PETUGAS LOGIN */}
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between bg-white p-5 rounded-2xl shadow-sm border border-gray-100 dark:bg-gray-900 dark:border-gray-800">
         <div>
@@ -737,8 +467,8 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
             Pemeriksaan &amp; Prediksi Risiko K3RS (Forward Chaining)
           </h2>
           <p className="text-sm text-gray-500 mt-0.5">
-            Evaluasi kondisi bahaya unit kerja berdasarkan 5 dimensi dan
-            hierarki pengendalian NIOSH.
+            Centang kondisi bahaya yang ditemukan di lapangan untuk diproses
+            oleh mesin inferensi.
           </p>
         </div>
 
@@ -776,14 +506,14 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
         </div>
       </div>
 
-      {/* GRID UTAMA */}
+      {/* GRID UTAMA FORM PEMERIKSAAN */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* PANEL KIRI: Daftar Unit Kerja Ditugaskan */}
+        {/* PANEL KIRI: Pemilih Unit Kerja (Hanya tampil jika user memegang > 1 unit) */}
         {!isSingleUnitMode && (
           <div className="lg:col-span-4 rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden dark:border-gray-800 dark:bg-gray-900">
             <div className="p-4 border-b border-gray-100 bg-gray-50/80 dark:border-gray-800 dark:bg-gray-800/50 space-y-3">
               <h3 className="text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                Daftar Unit Kerja ({filteredUnits.length})
+                Pilih Unit Kerja ({filteredUnits.length})
               </h3>
               <input
                 type="text"
@@ -814,35 +544,27 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
             <div className="divide-y divide-gray-100 dark:divide-gray-800 max-h-[680px] overflow-y-auto">
               {filteredUnits.map((unit) => {
                 const isSelected = unit.id === selectedUnit.id;
-                const theme = getRiskTheme(unit.status_resiko_akhir);
 
                 return (
                   <button
                     key={unit.id}
                     type="button"
                     onClick={() => setSelectedUnitId(unit.id)}
-                    className={`w-full text-left p-4 transition-colors flex items-start justify-between gap-2 ${
+                    className={`w-full text-left p-4 transition-colors block ${
                       isSelected
                         ? "bg-brand-50/70 border-l-4 border-brand-600 dark:bg-brand-500/10"
                         : "hover:bg-gray-50/70 border-l-4 border-transparent dark:hover:bg-gray-800/50"
                     }`}
                   >
-                    <div>
-                      <span className="text-xs font-mono font-semibold text-gray-400">
-                        {unit.kode_unit}
-                      </span>
-                      <p className="text-sm font-bold text-gray-900 dark:text-white mt-0.5">
-                        {unit.nama_unit}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {unit.kategori_area}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 text-[10px] font-bold px-2.5 py-1 rounded-full border ${theme.badge}`}
-                    >
-                      {theme.label}
+                    <span className="text-xs font-mono font-semibold text-gray-400">
+                      {unit.kode_unit}
                     </span>
+                    <p className="text-sm font-bold text-gray-900 dark:text-white mt-0.5">
+                      {unit.nama_unit}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {unit.kategori_area}
+                    </p>
                   </button>
                 );
               })}
@@ -850,20 +572,17 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
           </div>
         )}
 
-        {/* PANEL KANAN: TAHAP 1 (INPUT CHECKLIST) & TAHAP 3 (4 KOMPONEN OUTPUT) */}
+        {/* PANEL KANAN: FORM CHECKLIST KONDISI BAHAYA (IF -> AND) */}
         <div
           className={`${
             isSingleUnitMode ? "lg:col-span-12" : "lg:col-span-8"
-          } space-y-6`}
+          }`}
         >
-          {/* ================================================================= */}
-          {/* TAHAP 1: INPUT — CHECKLIST KONDISI BAHAYA (IF -> AND)             */}
-          {/* ================================================================= */}
           <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6 dark:border-gray-800 dark:bg-gray-900">
             <div className="pb-4 border-b border-gray-100 dark:border-gray-800">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-gray-900 text-white dark:bg-gray-700">
-                  Tahap 1 • Input Kondisi Lapangan
+                  Checklist Kondisi Lapangan
                 </span>
                 <span className="text-xs font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:border-teal-500/30">
                   {selectedUnit.kategori_area}
@@ -1022,7 +741,7 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
                                 ) => handleCatatanChange(rule.id, e.target.value)}
                                 className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                               />
-                              <input
+                              {/* <input
                                 type="file"
                                 accept="image/*"
                                 onChange={(
@@ -1034,7 +753,7 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
                                   )
                                 }
                                 className="text-xs text-gray-600 dark:text-gray-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-200 file:text-gray-700 dark:file:bg-gray-700 dark:file:text-gray-200"
-                              />
+                              /> */}
                             </div>
                           )}
                         </div>
@@ -1071,259 +790,6 @@ export default function PemeriksaanUnitPage(): React.ReactElement {
               </div>
             )}
           </div>
-
-          {/* ================================================================= */}
-          {/* TAHAP 3: OUTPUT — 4 KOMPONEN HASIL & MITIGASI BERJENJANG NIOSH    */}
-          {/* ================================================================= */}
-          {outputData && (
-            <div className="space-y-6">
-              {/* KOMPONEN OUTPUT 4: Pita Notifikasi Peringatan Dini (Early Warning) */}
-              {outputData.inspection.is_early_warning && (
-                <div className="p-4 rounded-2xl bg-red-600 text-white shadow-md border border-red-700 flex items-start gap-3">
-                  <span className="px-2.5 py-0.5 text-xs font-black bg-white text-red-700 rounded-full shrink-0">
-                    [!] PERINGATAN DINI
-                  </span>
-                  <div className="text-xs leading-relaxed">
-                    <strong>
-                      Unit {selectedUnit.nama_unit} berada pada Level{" "}
-                      {outputData.inspection.status_risiko_akhir.toUpperCase()}
-                    </strong>{" "}
-                    (
-                    {outputData.criticalAndHigh
-                      .map(
-                        (d) =>
-                          d.relasi_detail_evaluasi_aturan_ke_aturan_k3
-                            ?.kode_rule
-                      )
-                      .filter(Boolean)
-                      .join(", ")}
-                    ) — Membutuhkan tindak lanjut segera sesuai batas waktu
-                    respons dan diteruskan ke Dashboard Komite K3RS &amp;
-                    Direktur.
-                  </div>
-                </div>
-              )}
-
-              {/* KOMPONEN OUTPUT 1: Kartu Status Risiko Utama Unit Kerja */}
-              {(() => {
-                const heroTheme = getRiskTheme(
-                  outputData.inspection.status_risiko_akhir
-                );
-                const kategoriAkhir =
-                  outputData.inspection
-                    .relasi_penilaian_resiko_ke_kategori_resiko;
-
-                return (
-                  <div
-                    className={`rounded-2xl p-6 border shadow-sm ${heroTheme.heroCard}`}
-                  >
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider opacity-90">
-                          Tahap 3 • Hasil Prediksi Risiko Utama Unit Kerja
-                        </span>
-                        <h3 className="text-2xl font-black mt-1">
-                          Status Unit {selectedUnit.nama_unit}:{" "}
-                          {heroTheme.label}
-                        </h3>
-                        <p
-                          className={`text-xs mt-1.5 font-medium ${heroTheme.heroSub}`}
-                        >
-                          <strong>Batas Waktu Respons:</strong>{" "}
-                          {kategoriAkhir?.prioritas_respon
-                            ? `${kategoriAkhir.prioritas_respon} — ${kategoriAkhir.makna_resiko || ""}`
-                            : heroTheme.defaultWaktu}
-                        </p>
-                      </div>
-
-                      <div className="bg-black/15 rounded-2xl px-5 py-3.5 text-right shrink-0">
-                        <p className="text-[11px] uppercase font-semibold opacity-90">
-                          Total Bahaya Terdeteksi
-                        </p>
-                        <p className="text-xl font-black">
-                          {outputData.inspection.total_aturan_aktif} Aturan
-                          Aktif
-                        </p>
-                        <p className="text-[11px] opacity-85">
-                          dari 5 Dimensi (
-                          {outputData.inspection.total_aturan_dievaluasi} aturan
-                          dievaluasi)
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* KOMPONEN OUTPUT 2: Rincian Profil Risiko per 5 Dimensi Bahaya */}
-              <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6 dark:border-gray-800 dark:bg-gray-900">
-                <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-3.5">
-                  Profil Risiko per 5 Dimensi Bahaya
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  {outputData.profilDimensi.map((item) => {
-                    const dimTheme = getRiskTheme(item.level);
-                    return (
-                      <div
-                        key={item.dimensi.id}
-                        className={`p-3.5 rounded-xl border ${dimTheme.dimCard}`}
-                      >
-                        <p className="text-xs font-bold">
-                          {item.dimensi.nama_dimensi}
-                        </p>
-                        <p className="text-xs font-black mt-1">{item.level}</p>
-                        <p className="text-[11px] mt-1.5 opacity-90">
-                          {item.firedRules.length === 0
-                            ? "0 aturan aktif"
-                            : `${item.firedRules.length} aturan aktif (${item.firedRules
-                                .map(
-                                  (r) =>
-                                    r.relasi_detail_evaluasi_aturan_ke_aturan_k3
-                                      ?.kode_rule
-                                )
-                                .filter(Boolean)
-                                .join(", ")})`}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* KOMPONEN OUTPUT 3: Tabel Instruksi Tindakan & Rekomendasi Mitigasi Berjenjang NIOSH */}
-              <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6 dark:border-gray-800 dark:bg-gray-900">
-                <div className="mb-4">
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                    Instruksi Tindakan Langsung &amp; Rekomendasi Mitigasi
-                    Berjenjang NIOSH
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Diurutkan berdasarkan efektivitas pengendalian NIOSH
-                    (Eliminasi → Substitusi → Rekayasa Teknik → Administratif →
-                    APD)
-                  </p>
-                </div>
-
-                {outputData.sortedMitigasi.length === 0 ? (
-                  <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-4 dark:bg-emerald-950/30 dark:border-emerald-800 dark:text-emerald-300">
-                    Seluruh kondisi kerja pada{" "}
-                    <strong>{selectedUnit.nama_unit}</strong> dalam keadaan
-                    aman. Pertahankan kepatuhan SOP K3RS dan lakukan inspeksi
-                    rutin sesuai jadwal.
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-gray-600 dark:text-gray-400">
-                      <thead className="bg-gray-50/80 border-b border-gray-100 text-gray-700 dark:bg-gray-800/50 dark:border-gray-700 dark:text-gray-300">
-                        <tr>
-                          <th className="px-4 py-3 font-bold">
-                            Hierarki NIOSH
-                          </th>
-                          <th className="px-4 py-3 font-bold">
-                            Aturan &amp; Level Risiko
-                          </th>
-                          <th className="px-4 py-3 font-bold">
-                            Tindakan Langsung (THEN)
-                          </th>
-                          <th className="px-4 py-3 font-bold">
-                            Mitigasi Jangka Panjang
-                          </th>
-                          <th className="px-4 py-3 font-bold">
-                            Dasar Regulasi
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                        {outputData.sortedMitigasi.map((det) => {
-                          const rule =
-                            det.relasi_detail_evaluasi_aturan_ke_aturan_k3;
-                          const katResiko =
-                            det.relasi_detail_evaluasi_aturan_ke_kategori_resiko;
-                          const niosh =
-                            rule?.relasi_aturan_k3_ke_hierarki_niosh;
-                          const riskBadge = getRiskTheme(
-                            katResiko?.level_reisko
-                          );
-
-                          return (
-                            <tr
-                              key={det.id}
-                              className="align-top hover:bg-gray-50/50 dark:hover:bg-gray-800/40"
-                            >
-                              <td className="px-4 py-3 font-bold text-teal-700 dark:text-teal-400 whitespace-nowrap">
-                                {niosh?.urutan_efektivitas
-                                  ? `${niosh.urutan_efektivitas}. `
-                                  : ""}
-                                {niosh?.nama_hierarki || "Pengendalian K3"}
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className="font-mono font-bold text-gray-900 dark:text-white block">
-                                  {rule?.kode_rule}
-                                </span>
-                                <span
-                                  className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${riskBadge.badge}`}
-                                >
-                                  {riskBadge.label}
-                                </span>
-                                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                                  {rule?.kondisi_if}
-                                </p>
-                              </td>
-                              <td className="px-4 py-3 font-semibold text-gray-900 dark:text-gray-200">
-                                {det.tindakan_then || "-"}
-                              </td>
-                              <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
-                                {det.rekomendasi_mitigasi || "-"}
-                              </td>
-                              <td className="px-4 py-3 text-gray-600 dark:text-gray-400 font-medium">
-                                {det.dasar_regulasi || "-"}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* Panel Verifikasi Manajemen RS (Role "2") */}
-                {isReadOnlyMode && (
-                  <div className="mt-5 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
-                    {outputData.inspection.status_verifikasi ===
-                    "disetujui" ? (
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-2 rounded-xl border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30">
-                        ✓ Laporan telah diverifikasi oleh{" "}
-                        {outputData.inspection.verifikator_nama ||
-                          "Manajemen RS"}
-                      </span>
-                    ) : (
-                      <>
-                        <input
-                          type="text"
-                          placeholder="Catatan arahan Manajemen RS (opsional)..."
-                          value={catatanVerifikasi}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                            setCatatanVerifikasi(e.target.value)
-                          }
-                          className="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                        />
-                        <button
-                          type="button"
-                          disabled={processing}
-                          onClick={handleVerifikasi}
-                          className="rounded-full bg-amber-500 hover:bg-amber-600 px-5 py-2 text-xs font-bold text-white shadow-sm transition-all"
-                        >
-                          {processing
-                            ? "Memproses..."
-                            : "Verifikasi & Setujui Laporan Unit"}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

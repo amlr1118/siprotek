@@ -1,7 +1,9 @@
 
 import PageMeta from "../../components/common/PageMeta";
+import DashboardK3RSPage from "../../components/dashboard/DashboardK3RSPage";
+import DashboardNakesPage from "../../components/dashboard/DashboardNakesPage";
 
-import PemeriksaanUnitPage from "../../components/dashboard/PemeriksaanUnit";
+
 import { useAuth } from "../../context/AuthContext";
 
 export default function Home() {
@@ -22,21 +24,16 @@ export default function Home() {
       />
       <div className="grid grid-cols-12 gap-4 md:gap-6">
 
-        {hasAccess([3]) && (
+        {hasAccess([1,2]) && (
           <div className="col-span-12">
-            <PemeriksaanUnitPage />
+            <DashboardK3RSPage/>
           </div>
         )}
 
-        {hasAccess([1]) && (
-          <div className="col-span-12">
-            <PemeriksaanUnitPage />
-          </div>
-        )}
 
-        {hasAccess([4]) && (
+        {hasAccess([3,4]) && (
           <div className="col-span-12">
-            <PemeriksaanUnitPage />
+            <DashboardNakesPage/>
           </div>
         )}
       

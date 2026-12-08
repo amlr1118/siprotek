@@ -152,7 +152,17 @@ const AppSidebar: React.FC = () => {
       {
         icon: <GridIcon />,
         name: "Dashboard",
-        subItems: [{ name: dashboardName, path: "/", pro: false }],
+        subItems: [
+          { name: dashboardName, path: "/", pro: false },
+
+          {
+            name: "Pemeriksaan Unit",
+            path: "/pemeriksaan-unit",
+            pro: false,
+            allowedRoles: [1,2,3,4],
+          },
+        
+        ],
       },
       {
         name: "Master Data",

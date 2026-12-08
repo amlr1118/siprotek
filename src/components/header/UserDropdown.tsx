@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { useNavigate } from "react-router-dom";
@@ -6,12 +6,69 @@ import Swal from "sweetalert2";
 import api from "../../services/api"; // Gunakan instance API yang sudah kita buat
 import { useAuth } from "../../context/AuthContext"; // Panggil Context
 
+// Helper untuk membentuk URL lengkap ke folder public/storage Laravel
+const getStorageBaseUrl = (): string => {
+  const baseURL = api?.defaults?.baseURL || "http://localhost:8000/api";
+  return baseURL.replace(/\/api\/?$/, "");
+};
+
+const resolveAvatarUrl = (userObj: any): string => {
+  if (!userObj) return "/images/user/no-user.jpg";
+
+  if (userObj.avatar_url) {
+    return userObj.avatar_url;
+  }
+
+  const rawAvatar = userObj.avatar;
+  if (!rawAvatar || typeof rawAvatar !== "string") {
+    return "/images/user/no-user.jpg";
+  }
+
+  if (
+    rawAvatar.startsWith("http://") ||
+    rawAvatar.startsWith("https://") ||
+    rawAvatar.startsWith("data:")
+  ) {
+    return rawAvatar;
+  }
+
+  const cleanPath = rawAvatar.replace(/^\/?storage\//, "").replace(/^\//, "");
+  return `${getStorageBaseUrl()}/storage/${cleanPath}`;
+};
+
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
 
   // 1. Ambil data user dan fungsi logout langsung dari Context!
   const { user, logout } = useAuth();
+  const [currentUser, setCurrentUser] = useState<any>(user);
+
+  // Sinkronkan data user saat AuthContext berubah atau setelah update di halaman Profil
+  useEffect(() => {
+    const syncFromStorage = () => {
+      try {
+        const rawLocal = localStorage.getItem("user");
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          setCurrentUser((prev: any) => ({ ...prev, ...user, ...parsed }));
+          return;
+        }
+      } catch {
+        // Abaikan jika JSON localStorage tidak valid
+      }
+      setCurrentUser(user);
+    };
+
+    syncFromStorage();
+    window.addEventListener("user-profile-updated", syncFromStorage);
+    window.addEventListener("storage", syncFromStorage);
+
+    return () => {
+      window.removeEventListener("user-profile-updated", syncFromStorage);
+      window.removeEventListener("storage", syncFromStorage);
+    };
+  }, [user]);
 
   function toggleDropdown() {
     setIsOpen(!isOpen);
@@ -52,8 +109,8 @@ export default function UserDropdown() {
   };
 
   // Ambil nama depan (Pastikan fallback aman jika user null)
-  const firstName = user?.nama_lengkap?.split(" ")[0] || "User";
-  const userAvatar = (user as any)?.avatar || "/images/user/no-user.jpg";
+  const firstName = currentUser?.nama_lengkap?.split(" ")[0] || "User";
+  const userAvatar = resolveAvatarUrl(currentUser);
 
   return (
     <div className="relative">
@@ -61,8 +118,16 @@ export default function UserDropdown() {
         onClick={toggleDropdown}
         className="flex items-center text-gray-700 dropdown-toggle dark:text-gray-400"
       >
-        <span className="mr-3 overflow-hidden rounded-full h-11 w-11">
-          <img src={userAvatar} alt="User Avatar" />
+        <span className="mr-3 overflow-hidden rounded-full h-11 w-11 border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 shrink-0">
+          <img
+            src={userAvatar}
+            alt={currentUser?.nama_lengkap || "User Avatar"}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = "/images/user/no-user.jpg";
+            }}
+            className="h-full w-full object-cover"
+          />
         </span>
 
         <span className="block mr-1 font-medium text-theme-sm">
@@ -95,10 +160,10 @@ export default function UserDropdown() {
       >
         <div>
           <span className="block font-medium text-gray-700 text-theme-sm dark:text-gray-400">
-            {user?.nama_lengkap || "Loading..."}
+            {currentUser?.nama_lengkap || "Loading..."}
           </span>
           <span className="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">
-            {user?.id_pengguna || "..."}
+            {currentUser?.id_pengguna || "..."}
           </span>
         </div>
 

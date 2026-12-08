@@ -3,11 +3,13 @@
 
 
 use App\Http\Controllers\AturanK3Controller;
+use App\Http\Controllers\DashboardK3RSController;
 use App\Http\Controllers\DimensiBahayaController;
 use App\Http\Controllers\HierarkiNioshController;
 use App\Http\Controllers\KategoriResikoController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PemeriksaanUnitController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UnitKerjaController;
 
 
@@ -42,8 +44,6 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     Route::middleware('role:1')->group(function () {
         //Hanya bisa di akses PIC Prolanis
-
-
         // CRUD Unit Kerja
         Route::get('/unit-kerja', [UnitKerjaController::class, 'index']);
         Route::post('/simpan-unit-kerja', [UnitKerjaController::class, 'simpanDataUnitKerja']);
@@ -88,6 +88,18 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::post('/proses', [PemeriksaanUnitController::class, 'prosesPrediksi']);
         Route::patch('/{id}/verifikasi', [PemeriksaanUnitController::class, 'verifikasi']);
     });
+
+    Route::middleware('role:1,2,3,4')->group(function () {
+        Route::get('/dashboard-k3rs', [DashboardK3RSController::class, 'index']);
+        Route::patch('/dashboard-k3rs/mitigasi/{id}/status', [DashboardK3RSController::class, 'updateStatusMitigasi']);
+        Route::patch('/dashboard-k3rs/penilaian/{id}/verifikasi', [DashboardK3RSController::class, 'verifikasiLaporan']);
+        Route::get('/profile', [ProfileController::class, 'show']);
+        Route::post('/profile/update', [ProfileController::class, 'updateProfile']);
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+    });
+
+
+
 
     Route::middleware('role:1,2,3,4')->group(function () {
         Route::get('/pengguna', [LoginController::class, 'index']);
