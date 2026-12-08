@@ -19,8 +19,8 @@ export default function Home() {
   return (
     <>
       <PageMeta
-        title="Dashboard | Smart-PROLANIS"
-        description="Dashboard utama sistem Smart-PROLANIS"
+        title="Dashboard | SIPROTEK"
+        description="Dashboard utama SIPROTEK"
       />
       <div className="grid grid-cols-12 gap-4 md:gap-6">
 
