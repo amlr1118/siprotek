@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
             // RiwayatPemeriksaanSeeder::class,
             // DataPanganLokalSeeder::class,
 
-            //UnitKerjaSeeder::class,
+            UnitKerjaSeeder::class,
             DimensiBahayaSeeder::class,
             KategoriResikoSeeder::class,
             HierarkiNioshSeeder::class,

@@ -74,13 +74,23 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::put('/update-aturan-k3/{id}', [AturanK3Controller::class, 'updateDataAturanK3']);
         Route::patch('/toggle-status-aturan-k3/{id}', [AturanK3Controller::class, 'toggleStatusAturanK3']);
         Route::delete('/hapus-aturan-k3/{id}', [AturanK3Controller::class, 'hapusDataAturanK3']);
+
+        Route::put('/update-pengguna/{id}', [LoginController::class, 'updateDataPengguna']);
+        Route::delete('/hapus-pengguna/{id}', [LoginController::class, 'hapusDataPengguna']);
+        Route::post('/register', [LoginController::class, 'register']);
+        Route::put('/users/{id}', [LoginController::class, 'update']);
+        Route::delete('/users/{id}', [LoginController::class, 'destroy']);
     });
 
 
-    Route::middleware('role:1')->prefix('pemeriksaan-unit')->group(function () {
+    Route::middleware('role:1,2,3,4')->prefix('pemeriksaan-unit')->group(function () {
         Route::get('/init', [PemeriksaanUnitController::class, 'init']);
         Route::post('/proses', [PemeriksaanUnitController::class, 'prosesPrediksi']);
         Route::patch('/{id}/verifikasi', [PemeriksaanUnitController::class, 'verifikasi']);
+    });
+
+    Route::middleware('role:1,2,3,4')->group(function () {
+        Route::get('/pengguna', [LoginController::class, 'index']);
     });
 
 

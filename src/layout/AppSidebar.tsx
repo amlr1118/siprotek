@@ -160,7 +160,7 @@ const AppSidebar: React.FC = () => {
         subItems: [
           {
             name: "Pengguna",
-            path: "/data-pengguna",
+            path: "/pengguna",
             pro: false,
             allowedRoles: [6, 1],
           },

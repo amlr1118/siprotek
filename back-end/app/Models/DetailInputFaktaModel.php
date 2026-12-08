@@ -9,12 +9,12 @@ class DetailInputFaktaModel extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'id_penilaian',
-        'id_aturan',
-        'kondisi_if_terpilih',
-        'kondisi_and_terpilih',
-        'status_kecocokan',
+    protected $table = 'detail_input_fakta_models';
+    protected $guarded = [];
+
+    protected $casts = [
+        'is_if_checked' => 'boolean',
+        'is_and_checked' => 'boolean',
     ];
 
     public function relasiDetailInputFaktaKePenilaianResiko()

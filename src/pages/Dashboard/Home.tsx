@@ -1,10 +1,4 @@
-import AbsemPesrtaProlanis from "../../components/dashboard/AbsenPesertaProlanis";
-//import KaderWidget from "../../components/widget/KaderWidget";
-import ApotekComponent from "../../components/dashboard/ApotekComponent";
-import PemeriksaanComponent from "../../components/dashboard/PemeriksaaanComponent";
-import PemeriksaanDokterComponent from "../../components/dashboard/PemeriksaanDokterComponent";
-import EdukasiGiziComponent from "../../components/dashboard/EdukasiGiziComponent";
-import DashboardAdmin from "../../components/dashboard/DashboardAdmin";
+
 import PageMeta from "../../components/common/PageMeta";
 
 import PemeriksaanUnitPage from "../../components/dashboard/PemeriksaanUnit";
@@ -27,27 +21,8 @@ export default function Home() {
         description="Dashboard utama sistem Smart-PROLANIS"
       />
       <div className="grid grid-cols-12 gap-4 md:gap-6">
-        {/* {hasAccess([5]) && (
-          <div className="col-span-12 space-y-6 xl:col-span-7">
-            <KaderWidget />
-          </div>
-        )} */}
 
-        {/* WIDGET 2: Absensi Peserta Prolanis */}
-        {/* Contoh: Hanya tampil untuk Dokter (1) dan Perawat (2) */}
-        {/* {hasAccess([5]) && (
-          <div className="col-span-12">
-            <AbsemPesrtaProlanis />
-          </div>
-        )} */}
-
-        {/* {hasAccess([2]) && (
-          <div className="col-span-12 space-y-6 xl:col-span-7">
-            <PemeriksaanWidget />
-          </div>
-        )} */}
-
-        {hasAccess([2]) && (
+        {hasAccess([3]) && (
           <div className="col-span-12">
             <PemeriksaanUnitPage />
           </div>
@@ -59,19 +34,12 @@ export default function Home() {
           </div>
         )}
 
-        {hasAccess([3]) && (
-          <div className="col-span-12">{/* <EdukasiGiziComponent /> */}</div>
-        )}
-
         {hasAccess([4]) && (
-          <div className="col-span-12">{/* <ApotekComponent /> */}</div>
-        )}
-
-        {/* {hasAccess([6]) && (
           <div className="col-span-12">
-            <DashboardAdmin />
+            <PemeriksaanUnitPage />
           </div>
-        )} */}
+        )}
+      
       </div>
     </>
   );

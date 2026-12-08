@@ -1,14 +1,12 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom"; // Pastikan import dari react-router-dom
 import SignIn from "./pages/AuthPages/SignIn";
 import NotFound from "./pages/OtherPage/NotFound";
-import PesertaProlanisComponent from "./components/master-data/PesertaProlanisComponent";
 import PenggunaComponent from "./components/master-data/PenggunaComponent";
 import UnitKerjaComponent from "./components/master-data/DataUnitKerja";
 import DimensiBahayaComponent from "./components/master-data/DimensiBahayaComponent";
 import KategoriResikoComponent from "./components/master-data/KategoriResikoComponent";
 import HierarkiNioshComponent from "./components/master-data/HierarkiNioshComponent";
 import AturanK3Component from "./components/master-data/AturanK3Component";
-import PemeriksaanDokterComponent from "./components/dashboard/PemeriksaanDokterComponent";
 import JadwalKegiatanComponent from "./components/master-data/JadwalKegiatanComponent";
 import DetailAbsen from "./components/dashboard/DetailAbsen";
 import ArsipKegiatan from "./components/arsip/ArsipKegiatanComponent";
@@ -20,7 +18,7 @@ import Home from "./pages/Dashboard/Home";
 
 import PrivateRoute from "./components/route/PrivateRoutes";
 import PublicRoute from "./components/route/PublicRoutes";
-import PemeriksaanUnitPage from "./components/dashboard/PemeriksaanUnit";
+
 
 export default function App() {
   return (
@@ -43,7 +41,7 @@ export default function App() {
 
             {/* RUTE TERBATAS: Hanya Administrasi (5) dan PIC (6) yang bisa Kelola Pengguna */}
             <Route
-              path="/data-pengguna"
+              path="/pengguna"
               element={
                 <PrivateRoute allowedRoles={[1]}>
                   <PenggunaComponent />
@@ -96,14 +94,7 @@ export default function App() {
               }
             />
 
-            <Route
-              path="/pemeriksaan-unit"
-              element={
-                <PrivateRoute allowedRoles={[2]}>
-                  <PemeriksaanUnitPage />
-                </PrivateRoute>
-              }
-            />
+            
 
             <Route
               path="/jadwal-kegiatan"

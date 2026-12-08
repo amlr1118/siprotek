@@ -20,6 +20,7 @@ return new class extends Migration
             $table->unsignedBigInteger('id_unit');
             $table->dateTime('waktu_penilaian');
             $table->integer('jumlah_aturan_menyala');
+            $table->dateTime('tanggal_penilaian');
             $table->unsignedBigInteger('id_resiko_tertinggi');
             $table->json('ringkasan_dimensi');
             $table->boolean('status_peringatan_dini')->default(false);

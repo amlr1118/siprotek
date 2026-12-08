@@ -9,17 +9,11 @@ class PenilaianResikoModel extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'kode_penilaian',
-        'id_pengguna',
-        'id_unit',
-        'waktu_penilaian',
-        'jumlah_aturan_menyala',
-        'id_resiko_tertinggi',
-        'ringkasan_dimensi',
-        'status_peringatan_dini',
-        'catatan_lapangan',
+    protected $table = 'penilaian_resiko_models';
+    protected $guarded = [];
 
+    protected $casts = [
+        'is_early_warning' => 'boolean',
     ];
 
 
