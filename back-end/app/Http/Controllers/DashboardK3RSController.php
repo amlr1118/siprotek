@@ -169,7 +169,7 @@ class DashboardK3RSController extends Controller
                         'kondisi_and' => $rule?->kondisi_and,
                         'tindakan_then' => $ev->tindakan_then ?? $rule?->tindakan_then ?? '-',
                         'rekomendasi_mitigasi' => $ev->rekomendasi_mitigasi ?? $rule?->rekomendasi_mitigasi ?? '-',
-                        'dasar_regulasi' => $ev->dasar_regulasi ?? $rule?->basis_temuan_tahap1 ?? '-',
+                        'dasar_regulasi' => $ev->kelompok_aturan ?? $rule?->kelompok_aturan ?? '-',
                         'catatan_lapangan' => $fakta?->catatan_lapangan ?? $fakta?->catatan ?? null,
                         'foto_bukti' => $fakta?->foto_bukti ?? $fakta?->bukti_foto ?? null,
                         'status_tindak_lanjut' => in_array($ev->status_tindak_lanjut, ['belum', 'proses', 'selesai'], true)
